@@ -76,6 +76,7 @@
       <button class="back" data-back aria-label="Back" data-ic="back"></button>
       <div class="t"><span class="eyebrow" data-t="step1"></span><h2 data-t="whatHappened"></h2></div>
     </div>
+    <div class="warn hidden" id="type-nohelp"><span data-ic="info"></span><span data-t="noHelpersYet"></span></div>
     <div class="types" id="types"></div>
   </section>
 
@@ -171,23 +172,49 @@
 <aside class="sheet" id="sh-menu" aria-label="Menu">
   <div class="grab"></div>
   <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="menu-avatar"></div><div class="t"><b id="menu-name"></b><span class="small muted" id="menu-email"></span></div></div><div style="flex:1"></div><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
-  <div class="field"><label data-t="theme"></label>
-    <div class="seg theme-seg" id="theme-seg"><button data-theme="dark" data-t="themeDark"></button><button data-theme="light" data-t="themeLight"></button><button data-theme="system" data-t="themeSystem"></button></div></div>
+  <div class="menu-list main-menu">
+    <button class="menu-item" id="mm-profile"><span data-ic="user"></span><span class="t"><b data-t="mmProfile"></b><small data-t="mmProfileSub"></small></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mm-safety"><span data-ic="shield"></span><span class="t"><b data-t="mmSafety"></b><small data-t="mmSafetySub"></small></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mm-settings"><span data-ic="dots"></span><span class="t"><b data-t="mmSettings"></b><small data-t="mmSettingsSub"></small></span><span class="go" data-ic="back"></span></button>
+  </div>
+  <button class="btn ghost" id="btn-signout"><span data-t="signOut"></span></button>
+</aside>
+
+<aside class="sheet" id="sh-myprofile" aria-label="My profile">
+  <div class="grab"></div>
+  <div class="sheet-head"><button class="close sub-back" data-menu-back aria-label="Back" data-ic="back"></button><h2 data-t="mmProfile"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
   <div class="menu-list">
-    <label class="menu-item"><span data-ic="bell"></span><span class="t" data-t="sounds"></span><span class="toggle"><input type="checkbox" id="sounds"></span></label>
     <button class="menu-item" id="mi-profile"><span data-ic="user"></span><span class="t" data-t="editName"></span><span class="v" id="mi-name"></span></button>
-    <button class="menu-item" id="mi-me"><span data-ic="star"></span><span class="t" data-t="myProfile"></span><span class="v" id="mi-me-v"></span></button>
-    <button class="menu-item" id="mi-history"><span data-ic="clock"></span><span class="t" data-t="historyTitle"></span></button>
+    <button class="menu-item" id="mi-me"><span data-ic="star"></span><span class="t" data-t="ratingsBadges"></span><span class="v" id="mi-me-v"></span></button>
+    <button class="menu-item" id="mi-history"><span data-ic="clock"></span><span class="t" data-t="historyTitle"></span><span class="v" id="mi-history-v"></span></button>
+    <button class="menu-item" id="mi-helper"><span data-ic="handshake"></span><span class="t" data-t="helperTitle"></span></button>
+  </div>
+</aside>
+
+<aside class="sheet" id="sh-safetymenu" aria-label="Safety">
+  <div class="grab"></div>
+  <div class="sheet-head"><button class="close sub-back" data-menu-back aria-label="Back" data-ic="back"></button><h2 data-t="mmSafety"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="menu-list">
     <button class="menu-item" id="mi-trusted"><span data-ic="shield"></span><span class="t" data-t="trustedTitle"></span><span class="v" id="mi-trusted-v"></span></button>
     <button class="menu-item" id="mi-blocks"><span data-ic="ban"></span><span class="t" data-t="blockedList"></span></button>
-    <a class="menu-item hidden" id="mi-admin" href="admin.html"><span data-ic="lock"></span><span class="t" data-t="admin"></span></a>
+  </div>
+</aside>
+
+<aside class="sheet" id="sh-settings" aria-label="Settings">
+  <div class="grab"></div>
+  <div class="sheet-head"><button class="close sub-back" data-menu-back aria-label="Back" data-ic="back"></button><h2 data-t="mmSettings"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="menu-sec"><span class="menu-h" data-t="theme"></span>
+  <div class="seg theme-seg" id="theme-seg" aria-label="Theme"><button data-theme="dark" data-t="themeDark"></button><button data-theme="light" data-t="themeLight"></button><button data-theme="system" data-t="themeSystem"></button></div></div>
+  <div class="menu-list">
+    <label class="menu-item"><span data-ic="bell"></span><span class="t" data-t="sounds"></span><span class="toggle"><input type="checkbox" id="sounds"></span></label>
     <button class="menu-item" id="mi-install"><span data-ic="download"></span><span class="t" data-t="installApp"></span></button>
   </div>
+  <div class="menu-sec"><span class="menu-h" data-t="secAbout"></span>
   <div class="menu-list">
     <a class="menu-item" href="terms.html" target="_blank" rel="noopener"><span data-ic="doc"></span><span class="t" data-t="terms"></span></a>
     <a class="menu-item" href="privacy.html" target="_blank" rel="noopener"><span data-ic="lock"></span><span class="t" data-t="privacy"></span></a>
-  </div>
-  <button class="btn ghost" id="btn-signout"><span data-t="signOut"></span></button>
+    <a class="menu-item hidden" id="mi-admin" href="admin.html"><span data-ic="lock"></span><span class="t" data-t="admin"></span></a>
+  </div></div>
   <p class="tiny faint" style="text-align:center" id="app-version"></p>
 </aside>
 
@@ -297,9 +324,10 @@
 
 <aside class="sheet incoming" id="sh-incoming" role="alertdialog" aria-label="New request nearby">
   <div class="grab"></div>
-  <div class="sheet-head"><span class="inc-live"><i></i><span data-t="incEyebrow"></span></span><div style="flex:1"></div><button class="close" id="inc-later" aria-label="Not now" data-ic="x"></button></div>
+  <div class="sheet-head"><span class="inc-live"><i></i><span data-t="incEyebrow"></span><span class="ago" id="inc-ago"></span></span><div style="flex:1"></div><button class="close" id="inc-later" aria-label="Not now" data-ic="x"></button></div>
   <div id="inc-body"></div>
-  <div class="inc-acts"><button class="btn ghost" id="inc-view"><span data-t="incDetails"></span></button><button class="btn" id="inc-accept"></button></div>
+  <button class="btn inc-accept" id="inc-accept"></button>
+  <button class="inc-link" id="inc-view"><span data-t="incDetails2"></span></button>
 </aside>
 
 <aside class="sheet" id="sh-nav" aria-label="Navigate">

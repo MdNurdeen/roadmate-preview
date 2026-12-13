@@ -565,3 +565,77 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .inc-acts{display:grid;grid-template-columns:1fr 2fr;gap:10px}
 .inc-acts .btn{min-height:52px}
 #sh-incoming .sheet-head .close{width:38px;height:38px}
+
+/* Offers: a drawer from the left, under the Offers button */
+#sh-offers{left:0;right:auto;top:0;bottom:0;width:min(86vw,380px);max-height:none;border-radius:0 24px 24px 0;
+  padding:calc(18px + var(--safe-t)) 18px calc(18px + var(--safe-b));transform:translateX(-105%)}
+#sh-offers.on{transform:none}
+#sh-offers .grab{display:none}
+@media (min-width:760px){#sh-offers{left:16px;top:16px;bottom:16px;border-radius:var(--r-xl);transform:translateX(-110%)}#sh-offers.on{transform:none}}
+
+/* new-request card, redesigned */
+#sh-incoming{gap:14px;border-top:3px solid var(--amber)}
+.inc-live .ago{font-weight:500;letter-spacing:0;text-transform:none;color:var(--text-3);font-size:13px}
+.inc-main{display:flex;align-items:center;gap:14px}
+.inc-main .ic{width:54px;height:54px;border-radius:16px;background:var(--amber-soft);color:var(--amber-text);display:grid;place-items:center;flex:none}
+.inc-main .ic svg{width:26px;height:26px}
+.inc-main .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.inc-main .t b{font-size:21px;font-weight:640;letter-spacing:-.025em;line-height:1.15}
+.inc-main .t span{display:flex;align-items:center;gap:5px;font-size:14.5px;color:var(--text-2)}
+.inc-main .t span svg{width:15px;height:15px;flex:none}
+.inc-main .p{font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.inc-main .p.free{font-size:22px;color:var(--green)}
+.inc-extra{display:flex;flex-direction:column;gap:0;padding:0;border-radius:var(--r-md);background:var(--card-2);overflow:hidden}
+.inc-extra>div{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;font-size:14px;line-height:1.35}
+.inc-extra>div+div{border-top:1px solid var(--line)}
+.inc-extra svg{width:17px;height:17px;flex:none;margin-top:1px}
+.inc-extra .g{color:var(--amber-text);font-weight:560}
+.inc-extra .n{color:var(--text-2)}.inc-extra .n span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.btn.inc-accept{min-height:56px;font-size:17px;font-weight:650;border-radius:16px}
+.inc-link{align-self:center;padding:4px 12px;margin-top:-4px;font-size:15px;font-weight:560;color:var(--text-2)}
+
+/* a request, seen by the helper: one card */
+.offer-one{display:flex;flex-direction:column;border-radius:var(--r-lg,18px);background:var(--card-2);border:1px solid var(--line);overflow:hidden}
+.offer-one>*{padding:12px 14px}
+.offer-one>*+*{border-top:1px solid var(--line)}
+.oo-top{display:flex;align-items:center;gap:12px;padding:16px 14px}
+.oo-top .ic{width:48px;height:48px;border-radius:14px;background:var(--amber-soft);color:var(--amber-text);display:grid;place-items:center;flex:none}
+.oo-top .ic svg{width:24px;height:24px}
+.oo-top .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.oo-top .t b{font-size:19px;font-weight:640;letter-spacing:-.02em}
+.oo-top .t span{display:flex;align-items:center;gap:5px;font-size:13.5px;color:var(--text-2)}.oo-top .t span svg{width:14px;height:14px;flex:none}
+.oo-top .p{font-size:30px;font-weight:700;letter-spacing:-.04em}.oo-top .p.free{font-size:20px;color:var(--green)}
+.oo-person{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.oo-person .t{flex:1;min-width:0;display:flex;flex-direction:column}.oo-person .t b{font-weight:600}.oo-person .t span{font-size:13px;color:var(--text-2)}
+.oo-person .badges{width:100%}
+.oo-line{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.4;color:var(--text-2)}
+.oo-line svg{width:17px;height:17px;flex:none;margin-top:1px}
+.oo-line.g{color:var(--amber-text);font-weight:540}.oo-line.n{color:var(--text)}
+.oo-line.a{font-size:12.5px;color:var(--text-3)}
+/* Available switch: hour choices only while you're turning it on */
+.avail-card.picking{border-color:var(--amber)}
+.avail-card.picking .chips.dur{animation:rise .2s ease-out}
+/* normal home: Get help right under the greeting */
+#v-home:not(.helper-mode) .hello{order:0}
+#v-home:not(.helper-mode) .standing{order:1}
+#v-home:not(.helper-mode) #btn-gethelp,#v-home:not(.helper-mode) #waitlist{order:2}
+#v-home:not(.helper-mode) #availability{order:3}
+#v-home:not(.helper-mode) #avail-card{order:4}
+#v-home:not(.helper-mode) .tiles{order:5}
+/* history lives in the menu now; home keeps just the helper tile */
+#tile-history{display:none}
+.tiles{grid-template-columns:1fr}
+#tile-helper{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:1px;align-items:center;padding:12px 14px}
+#tile-helper>span:first-child{grid-row:1/3;width:36px;height:36px;border-radius:11px;background:var(--amber-soft);display:grid;place-items:center}
+#tile-helper .k{margin-top:0}
+/* menu: grouped into labelled sections */
+#sh-menu{gap:18px}
+.menu-sec{display:flex;flex-direction:column;gap:8px}
+.menu-h{font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--text-3);padding-left:4px}
+/* main menu: three clear places (profile, safety, settings) */
+.main-menu .menu-item .t{display:flex;flex-direction:column;gap:2px}
+.main-menu .menu-item .t b{font-weight:600;font-size:15.5px}
+.main-menu .menu-item .t small{font-size:12.5px;color:var(--text-2);line-height:1.3}
+.main-menu .go svg{width:18px;height:18px;transform:rotate(180deg);color:var(--text-3)}
+#sh-menu .menu-user{cursor:pointer}
+#sh-myprofile .sheet-head h2,#sh-safetymenu .sheet-head h2,#sh-settings .sheet-head h2{flex:1;margin:0;font-size:19px}

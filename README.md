@@ -34,3 +34,9 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
    - New requests pop up for helpers (card, sound, map moves to it). Sound is unlocked on the first tap, which iPhone requires.
    - Price changes in chat: the person who asked for help updates the price directly; the helper sends a request to accept or decline.
    - Fixes: rating-sheet spacing, the request card's gear tag, and map zoom.
+6. Offers and menu round (2.0-s5.6)
+   - An Offers button at the top opens every nearby request in a side drawer, including ones you skipped. Opening one shows a single card.
+   - The new-request card shows the requester's rough area on the map. The alert works like the first RoadMate: a sound file unlocked on the first tap, ringing until you act, and also ringing for requests already waiting when you open the app.
+   - The Available switch asks "for how long?" only when you turn it on.
+   - Home: Get help sits under the greeting. "No helpers" shows only after you tap Get help. Your request count moved to My profile.
+   - The menu is split into My profile, Safety and Settings.

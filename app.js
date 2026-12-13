@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.4";
+const APP_VERSION="2.0-s5.6";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -353,7 +353,7 @@ async function refreshHelpers(){if(!sb||!user)return;
 function go(v){const from=view;view=v;["home","type","details","active","history","helper","offer","job"].forEach(x=>$("#v-"+x).classList.toggle("hidden",x!==v));
   $("#panel").scrollTop=0;
   if(v==="home"){renderHome();clearPin();pinPos=null;}
-  if(v==="type")renderTypes();
+  if(v==="type"){renderTypes();$("#type-nohelp").classList.toggle("hidden",!(helperCount===0));}
   if(v==="details")renderDetails();
   if(v==="active")renderActive();
   if(v==="history")renderHistory();
@@ -438,6 +438,8 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   else if(!myPos&&helperCount==null){av.classList.add("none");txt.textContent=t("locating");}
   else if(helperCount>0){av.classList.remove("none");txt.innerHTML=helperCount===1?t("helperNear"):t("helpersNear",{n:helperCount});}
   else{av.classList.add("none");txt.textContent=t("noHelpers");}
+  /* only good news (or a location problem) on home; "no helpers" is shown after tapping Get help */
+  av.classList.toggle("hidden",!(geoDenied||helperCount>0));
   const inside=inLaunchArea(myPos);
   $("#waitlist").classList.toggle("hidden",inside);$("#btn-gethelp").classList.toggle("hidden",!inside||hm);
   $("#btn-needhelp").classList.toggle("hidden",!inside||!hm);
@@ -445,6 +447,7 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   const onList=lsGet("waitlist:"+(user&&user.id))==="1";
   $("#btn-waitlist").textContent=onList?t("onWaitlist"):t("joinWaitlist");$("#btn-waitlist").disabled=onList;
   $("#tile-history-v").textContent=historyCount==null?"—":historyCount?t("requestsCount",{n:historyCount}):t("noneYet");
+  $("#mi-history-v").textContent=historyCount?t("requestsCount",{n:historyCount}):"";
   renderAvail();renderReqs();renderStanding();
   updateLocateFab();}
 
@@ -705,13 +708,17 @@ async function loadShift(){if(!isHelper())return;
       helperState={on:true,until:data.expires_at,forever:lsGet("forever:"+user.id)==="1"};startHelperLoops();}
   }catch(e){}
   renderHome();}
+let availPicking=false;
 function renderAvail(){const card=$("#avail-card");const on=helperState.on;
   card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
   $("#avail-switch").checked=on;
   $("#avail-sub").textContent=on?(helperState.forever?t("availOnUntil"):t("availOn",{t:new Date(helperState.until).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})):t("availOff");
-  const dur=$("#avail-dur");dur.classList.toggle("hidden",on);
-  dur.innerHTML=[["1","dur1"],["4","dur4"],["8","dur8"],["0","durOff"]].map(([v,k])=>`<button class="chip${durPick===v?" on":""}" data-d="${v}">${esc(t(k))}</button>`).join("");
-  $$("#avail-dur .chip").forEach(b=>b.onclick=()=>{durPick=b.dataset.d;lsSet("dur",durPick);renderAvail();});
+  /* the hour choices only appear when you switch it on, then picking one starts it */
+  if(on)availPicking=false;
+  const dur=$("#avail-dur");dur.classList.toggle("hidden",on||!availPicking);card.classList.toggle("picking",availPicking&&!on);
+  if(availPicking&&!on){$("#avail-switch").checked=true;$("#avail-sub").textContent=t("availHowLong");}
+  dur.innerHTML=[["1","dur1"],["4","dur4"],["8","dur8"],["0","durOff"]].map(([v,k])=>`<button class="chip" data-d="${v}">${esc(t(k))}</button>`).join("");
+  $$("#avail-dur .chip").forEach(b=>b.onclick=()=>{durPick=b.dataset.d;lsSet("dur",durPick);availPicking=false;setAvailable(true);});
   $("#tile-helper").querySelector(".v").textContent=isHelper()?t("tileHelperOn"):t("tileHelperV");}
 async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
   try{
@@ -782,7 +789,8 @@ async function pollRequests(){if(!helperState.on||job||active)return;
     openReqs=rows;rows.forEach(r=>seenReqs.add(r.id));
     if(seenReqs.size===0)seenReqs.add("_init");
     drawReqMarkers();renderReqs();
-    if(fresh.length&&seenInit&&!showIncoming2(fresh[0]))chime();
+    const ring=fresh.filter(r=>!skippedReqs.has(r.id)&&(seenInit||r._age<15*60000));
+    if(ring.length&&!showIncoming2(ring[0]))playAlert(false);
     if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
     seenInit=true;
     if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)&&!counterRow){toast(t("taken"));go("home");}
@@ -802,10 +810,12 @@ function showIncoming2(r){if(job||active||!helperState.on)return false;
   if(!["home","history","helper"].includes(view))return false;
   incReq=r;const ht=r._type;
   const p=r._person;
-  $("#inc-body").innerHTML=`<div class="inc-card"><span class="ic">${IC[ht.ic]}</span><div class="t"><b>${esc(r.help_type)}</b>
-      <span>${esc(t("incAway",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}))}</span></div>
-      <b class="p">${esc(Number(r.offer_amount)>0?money(r.offer_amount):t("freeBadge"))}</b></div>
-    ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<span class="g">${IC.info}${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}${r.note?`<span class="n">“${esc(r.note)}”</span>`:""}</div>`:""}`;
+  const free=Number(r.offer_amount)<=0;
+  $("#inc-ago").textContent=" · "+ago(r.reopened_at||r.created_at);
+  $("#inc-body").innerHTML=`<div class="inc-main"><span class="ic">${IC[ht.ic]}</span>
+      <div class="t"><b>${esc(r.help_type)}</b><span>${IC.pin}${esc(t("incKmAway",{km:r._km.toFixed(1)}))}</span></div>
+      <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
+    ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
   showSheet("sh-incoming");$("#scrim").classList.remove("on");   /* keep the map clear so you can see where it is */
   playAlert();drawReqArea(r);return true;}
@@ -825,16 +835,49 @@ function drawReqArea(r){if(!map||!mapReady)return;const c=[Number(r.approx_lng),
       map.fitBounds(b,{padding:pad,maxZoom:15,duration:800});});
   }catch(e){}}
 function clearReqArea(){if(!map)return;try{["rm-area-line","rm-area-fill"].forEach(l=>{if(map.getLayer(l))map.removeLayer(l);});if(map.getSource("rm-area"))map.removeSource("rm-area");}catch(e){}}
-/* a proper alert for a new request: a rising three-note tone, three times, stops when you act on it */
-let alertTimer=null;
-function alertTone(){if(lsGet("sounds","1")!=="1")return;
-  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
-    const now=audioCtx.currentTime;[[784,0],[988,.14],[1319,.28]].forEach(([f,d])=>{
-      const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="triangle";o.frequency.value=f;
-      g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(0.45,now+d+.02);
-      g.gain.exponentialRampToValueAtTime(0.0001,now+d+.42);o.connect(g).connect(audioCtx.destination);o.start(now+d);o.stop(now+d+.45);});}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}}
-function playAlert(){stopAlert();let n=0;alertTone();alertTimer=setInterval(()=>{if(++n>=3||openSheet!=="sh-incoming"){stopAlert();return;}alertTone();},1600);}
+/* New-request alert. iPhone is strict about sound, so (like the first RoadMate):
+   - the tone is a real sound file (WAV made here), played by an <audio> element; it is
+     "unlocked" by playing silence on your first tap, so later alerts can play without a tap
+   - Web Audio is the fallback; the audio session is set to "playback" where supported
+   - it keeps ringing every 1.8 s until you accept, open or skip it (max 2 minutes)
+   - if sound is still locked when it starts, it rings the moment you touch the screen,
+     and again whenever you come back to the app while it is still waiting */
+let alertTimer=null,alertStart=0,alertEl=null,alertUrl=null,silentUrl=null,alertUnlocked=false;
+const ALERT_NOTES=[1760,2349,1760,2637],ALERT_STEP=.14,ALERT_LEN=.12;
+function wavUrl(fill,dur){const sr=44100,n=Math.floor(sr*dur),buf=new Float32Array(n);fill(buf,sr);
+  const bytes=new Uint8Array(44+n*2),dv=new DataView(bytes.buffer),w=(o,x)=>{for(let i=0;i<x.length;i++)bytes[o+i]=x.charCodeAt(i);};
+  w(0,"RIFF");dv.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,"data");dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,Math.round(Math.max(-.95,Math.min(.95,buf[i]))*32767),true);
+  return URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));}
+function alertWav(){if(!alertUrl)try{alertUrl=wavUrl((buf,sr)=>ALERT_NOTES.forEach((f,i)=>{const st=Math.floor(i*ALERT_STEP*sr),len=Math.floor(ALERT_LEN*sr);
+    for(let j=0;j<len&&st+j<buf.length;j++){const tt=j/sr,env=Math.min(1,tt/.005)*Math.min(1,Math.max(0,(ALERT_LEN-tt)/.025));
+      buf[st+j]+=env*(.74*Math.sin(2*Math.PI*f*tt)+.26*Math.sin(4*Math.PI*f*tt));}}),.62);}catch(e){}
+  return alertUrl;}
+function alertAudio(){if(!alertEl)try{alertEl=new Audio();alertEl.preload="auto";alertEl.setAttribute("playsinline","");}catch(e){alertEl=null;}return alertEl;}
+/* inside a real tap: play silence on the same element, so iOS lets it play later without a tap */
+function primeAlert(){const el=alertAudio();if(!el||alertUnlocked)return;
+  try{if(!silentUrl)silentUrl=wavUrl(()=>{},.05);el.src=silentUrl;const pr=el.play();
+    const done=ok=>{try{el.pause();el.src=alertWav();el.load();}catch(e){}if(ok){alertUnlocked=true;if(alertTimer)alertTone();}};
+    if(pr&&pr.then)pr.then(()=>done(true)).catch(()=>done(false));else done(true);}catch(e){}}
+["pointerdown","touchend","keydown"].forEach(ev=>document.addEventListener(ev,primeAlert,{passive:true}));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&alertTimer)alertTone();});
+function alertWebAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
+    const t0=audioCtx.currentTime+.02;ALERT_NOTES.forEach((f,i)=>{const at=t0+i*ALERT_STEP;
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(0.6,at+.005);g.gain.setValueAtTime(0.6,at+ALERT_LEN-.025);
+      g.gain.exponentialRampToValueAtTime(0.0001,at+ALERT_LEN);o.connect(g).connect(audioCtx.destination);o.start(at);o.stop(at+ALERT_LEN+.02);});}catch(e){}}
+function alertTone(){try{navigator.vibrate&&navigator.vibrate([180,60,180,60,300]);}catch(e){}
+  if(lsGet("sounds","1")!=="1")return;
+  try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback";}catch(e){}
+  const el=alertAudio(),url=alertWav();
+  if(el&&url){try{if(el.src!==url)el.src=url;el.muted=false;el.volume=1;el.currentTime=0;const pr=el.play();
+      if(pr&&pr.catch)pr.catch(()=>alertWebAudio());return;}catch(e){}}
+  alertWebAudio();}
+/* ring until answered: while the request card is up (or, if it couldn't be shown, a few times) */
+function playAlert(untilCard){stopAlert();alertStart=Date.now();alertTone();
+  alertTimer=setInterval(()=>{const up=openSheet==="sh-incoming";
+    if((untilCard!==false&&!up)||Date.now()-alertStart>(up?120000:6000)){stopAlert();return;}alertTone();},1800);}
 function stopAlert(){clearInterval(alertTimer);alertTimer=null;}
 /* offers live behind the Offers button at the top (not on the home card) */
 function renderReqs(){const show=isHelper()&&helperState.on&&!active&&!job;
@@ -864,14 +907,19 @@ async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)retur
     counterRow=data||null;if(counterRow&&(counterRow.status==="pending"||counterRow.status==="declined"))startCounterPoll();}catch(e){}
   renderOffer();}
 function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
-  $("#of-eyebrow").textContent=t("ofEyebrow",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}).toUpperCase();
-  $("#of-title").textContent=r.help_type;
+  $("#of-eyebrow").textContent=t("ofEyebrow2");
+  $("#of-title").textContent=t("ofTitle2",{name:(r._person&&r._person.first_name)||"…"});
   const rp=repCached(r.requester_id,renderOffer);
-  let body=`<div class="helper-card"><div class="avatar md">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${repLine(p,rp)}</span><span class="tiny faint">${esc(t("areaOnly"))}</span>${badgesHtml(rp,p)}</div>
-    <div class="p" style="text-align:right"><b style="font-size:20px;font-weight:600">${esc(money(r.offer_amount))}</b></div></div>`;
-  if(r.note)body+=`<div class="menu-list" style="padding:0 14px"><div class="kv"><span>Note</span><b style="font-weight:500">${esc(r.note)}</b></div></div>`;
-  if(r._miss.length)body+=`<div class="warn">${IC.info}<span><b>${esc(t("gearWarnTitle"))}</b>${esc(t("gearWarnText",{gear:gearText(r._miss)}))}</span></div>`;
-  $("#of-body").innerHTML=`<div class="stack-s">${body}</div>`;
+  /* everything about the request in one card: who, what, price, where, gear, note */
+  const free=Number(r.offer_amount)<=0;
+  let body=`<div class="offer-one">
+    <div class="oo-top"><span class="ic">${IC[r._type.ic]}</span><div class="t"><b>${esc(r.help_type)}</b><span>${IC.pin}${esc(t("incKmAway",{km:r._km.toFixed(1)}))} · ${esc(ago(r.reopened_at||r.created_at))}</span></div>
+      <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
+    <div class="oo-person"><div class="avatar sm">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${repLine(p,rp)}</span></div>${badgesHtml(rp,p)}</div>
+    ${r._miss.length?`<div class="oo-line g">${IC.info}<span>${esc(t("gearWarnShort",{gear:gearText(r._miss)}))}</span></div>`:""}
+    ${r.note?`<div class="oo-line n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}
+    <div class="oo-line a">${IC.lock}<span>${esc(t("areaOnly"))}</span></div></div>`;
+  $("#of-body").innerHTML=body;
   const name=p.first_name||"";let acts="";
   if(counterRow&&counterRow.status==="pending")acts=`<div class="counter-card"><span>${esc(t("counterWaiting",{name,p:money(counterRow.amount)}))}</span><button class="btn ghost slim" id="of-withdraw">${esc(t("withdraw"))}</button></div>`;
   else{
@@ -1465,6 +1513,9 @@ function wire(){
   $("#btn-forgot").onclick=onForgot;$("#btn-google").onclick=onGoogle;$("#btn-reset").onclick=onResetSave;
   $("#btn-onb").onclick=onOnboard;$("#btn-onb-out").onclick=signOut;
   $("#btn-menu").onclick=()=>showSheet("sh-menu");
+  $("#mm-profile").onclick=()=>showSheet("sh-myprofile");$("#mm-safety").onclick=()=>showSheet("sh-safetymenu");$("#mm-settings").onclick=()=>showSheet("sh-settings");
+  $$("[data-menu-back]").forEach(b=>b.onclick=()=>showSheet("sh-menu"));
+  $("#sh-menu .menu-user").onclick=()=>showSheet("sh-myprofile");
   $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&(call||incoming))return;if(confirmResolve)settleConfirm(false);else hideSheet();};
   $$("[data-close]").forEach(b=>b.addEventListener("click",()=>hideSheet()));
   $("#confirm-yes").onclick=()=>settleConfirm(true);$("#confirm-no").onclick=()=>settleConfirm(false);
@@ -1476,6 +1527,7 @@ function wire(){
     if(error){toast(t("tryAgain"),"err");return;}profile=data;renderUser();hideSheet();toast(t("saved"));};
   $("#mi-history").onclick=()=>{hideSheet();go("history");};
   $("#tile-history").onclick=()=>go("history");
+  $("#mi-helper").onclick=()=>{hideSheet();$("#tile-helper").click();};
   $("#tile-helper").onclick=openHelperSetup;
   $("#mi-install").onclick=openInstall;
   $("#btn-install-now").onclick=async()=>{if(!installEvt)return;installEvt.prompt();installEvt=null;hideSheet();};
@@ -1488,6 +1540,9 @@ function wire(){
   const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
   $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
   $("#btn-offers").onclick=()=>{renderReqs();showSheet("sh-offers");};
+  /* swipe the Offers drawer back to the left to close it */
+  (()=>{let x0=null;const d=$("#sh-offers");d.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
+    d.addEventListener("touchend",e=>{if(x0!=null&&e.changedTouches[0].clientX-x0<-60)hideSheet();x0=null;},{passive:true});})();
   $("#inc-later").onclick=()=>{if(incReq)skippedReqs.add(incReq.id);hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
   $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(id)openOffer(id);};
   $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;const b=$("#inc-accept");b.disabled=true;
@@ -1512,7 +1567,10 @@ function wire(){
   $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
   $("#btn-send").onclick=sendRequest;
   $("#btn-hp-save").onclick=saveHelper;
-  $("#avail-switch").onchange=e=>setAvailable(e.target.checked);
+  $("#avail-switch").onchange=e=>{
+    if(e.target.checked&&!helperState.on){availPicking=true;renderAvail();updateLocateFab();return;}   /* ask how long first */
+    if(!e.target.checked&&availPicking){availPicking=false;renderAvail();updateLocateFab();return;}  /* changed their mind */
+    setAvailable(e.target.checked);};
   $("#ct-minus").onclick=()=>{ctVal=Math.max(5,(Number($("#ct-price").value)||ctVal)-5);$("#ct-price").value=ctVal;};
   $("#ct-plus").onclick=()=>{ctVal=Math.min(500,(Number($("#ct-price").value)||ctVal)+5);$("#ct-price").value=ctVal;};
   $("#ct-price").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,3);ctVal=Number(e.target.value)||ctVal;});
