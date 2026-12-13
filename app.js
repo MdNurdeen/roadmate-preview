@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.14";
+const APP_VERSION="2.0-s5.15";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -1185,6 +1185,7 @@ async function pollChat(){if(!match||chatBusy)return;const id=match.id;chatBusy=
     if(fresh.length&&before>0){chime();
       if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
         try{new Notification(t("newMessage",{name:match.name}),{body:fresh[fresh.length-1].body,icon:"icon-192.png",tag:"rm-chat-"+id});}catch(e){}}}
+    if(before>0)cpNotice(fresh);cpApply();
     await pollPrice(id);
     /* a price change waiting for my answer counts as unread too */
     if(!(openSheet==="sh-chat"&&!document.hidden))chatUnread+=priceReqs.filter(r=>r.status==="pending"&&r.requested_by!==user.id).length;
@@ -1216,6 +1217,48 @@ function priceCardHtml(r){const mine=r.requested_by===user.id;const tm=new Date(
     foot=`<div class="pc-status ${r.status}">${r.status==="accepted"?IC.check:""}<span>${esc(t(k,{p:money(r.status==="accepted"?r.to_amount:r.from_amount)}))}</span></div>`;}
   return `<div class="pc-card ${r.status}"><div class="pc-head"><span>${esc(mine?t("pcYouAsked"):t("pcTheyAsked",{name:match.name}))}</span><time>${esc(tm)}</time></div>
     <div class="pc-amt"><s>${esc(money(r.from_amount))}</s><span class="arr">→</span><b>${esc(money(r.to_amount))}</b></div>${foot}</div>`;}
+/* A LOWER price from the person who asked for help needs the helper's yes (Noor). The live backend only lets the
+   helper send price requests, so this one travels as chat messages the app recognises:
+     "Price change request: $20 → $15. Please accept or decline in RoadMate."
+     "Accepted the new price: $15."   /   "Declined the new price. It stays $20."   /   "Withdrew my price change request."
+   When the helper accepts, the requester's app sets the price (update_matched_price). A higher price still applies at once. */
+const CP_REQ=/^Price change request: \$([\d.]+) → \$([\d.]+)\./,CP_ACC=/^Accepted the new price: \$([\d.]+)\.$/,CP_DEC=/^Declined the new price\. It stays \$([\d.]+)\.$/,CP_WD=/^Withdrew my price change request\.$/;
+function cpList(){const out=[];let cur=null;
+  chatMsgs.forEach(m=>{const b=m.body||"";let x;
+    if((x=b.match(CP_REQ))){if(cur&&cur.status==="pending")cur.status="superseded";cur={id:m.id,by:m.sender_id,from:Number(x[1]),to:Number(x[2]),at:m.created_at,status:"pending"};out.push(cur);}
+    else if(cur&&cur.status==="pending"&&m.sender_id!==cur.by&&(x=b.match(CP_ACC))&&Number(x[1])===cur.to){cur.status="accepted";cur.ansAt=m.created_at;}
+    else if(cur&&cur.status==="pending"&&m.sender_id!==cur.by&&CP_DEC.test(b)){cur.status="declined";cur.ansAt=m.created_at;}
+    else if(cur&&cur.status==="pending"&&m.sender_id===cur.by&&CP_WD.test(b)){cur.status="withdrawn";}});
+  return out;}
+function cpPendingForMe(){return cpList().filter(c=>c.status==="pending"&&c.by!==user.id);}
+function cpCardHtml(c){const mine=c.by===user.id;const tm=new Date(c.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  let foot="";
+  if(c.status==="pending")foot=mine?`<div class="pc-foot"><span class="small muted">${esc(t("pcWaiting",{name:match.name}))}</span><button class="btn ghost slim" data-cp-wd="${c.id}">${esc(t("pcWithdraw"))}</button></div>`
+    :`<div class="row2"><button class="btn ghost slim" data-cp-dec="${c.id}">${esc(t("pcDecline"))}</button><button class="btn slim" data-cp-acc="${c.id}">${esc(t("pcAccept",{p:money(c.to)}))}</button></div>`;
+  else{const k={accepted:"pcAccepted",declined:"pcDeclined",withdrawn:"pcWithdrawn",superseded:"pcSuperseded"}[c.status]||"pcExpired";
+    foot=`<div class="pc-status ${c.status}">${c.status==="accepted"?IC.check:""}<span>${esc(t(k,{p:money(c.status==="accepted"?c.to:c.from)}))}</span></div>`;}
+  return `<div class="pc-card ${c.status}"><div class="pc-head"><span>${esc(mine?t("pcYouAskedLower"):t("pcTheyAskedLower",{name:match.name}))}</span><time>${esc(tm)}</time></div>
+    <div class="pc-amt"><s>${esc(money(c.from))}</s><span class="arr">→</span><b>${esc(money(c.to))}</b></div>${foot}</div>`;}
+/* the requester's app puts an accepted lower price into effect (once) */
+const cpApplied=new Set();
+async function cpApply(){if(!match||match.role!=="requester")return;
+  for(const c of cpList()){if(c.status!=="accepted"||c.by!==user.id||cpApplied.has(c.id))continue;cpApplied.add(c.id);
+    if(lsGet("cpdone:"+c.id)==="1")continue;lsSet("cpdone:"+c.id,"1");
+    if(matchPrice()===c.to)continue;if(matchPrice()!==c.from)continue;   /* the price moved since: leave it */
+    try{const {error}=await sb.rpc("update_matched_price",{p_request:match.id,p_amount:c.to});if(error)throw error;applyPrice(c.to);}catch(e){toast(t("pcFailed"),"err");}}}
+/* new chat lines about a lower price: tell the person */
+function cpNotice(fresh){if(!match)return;
+  fresh.forEach(m=>{const b=m.body||"";let x;
+    if((x=b.match(CP_REQ))){toast(t("cpNew",{name:match.name,p:money(Number(x[2]))}));
+      playAlert(()=>cpPendingForMe().length>0&&openSheet!=="sh-chat");}
+    else if((x=b.match(CP_ACC)))toast(t("cpAccepted",{name:match.name,p:money(Number(x[1]))}));
+    else if((x=b.match(CP_DEC)))toast(t("cpDeclined",{name:match.name,p:money(Number(x[1]))}));});}
+async function answerCp(id,kind){const c=cpList().find(x=>x.id===id);if(!c||c.status!=="pending"){renderChat();return;}
+  stopAlert();
+  if(kind==="acc")await sendChat(t("cpAccMsg",{p:money(c.to)}));   /* the price changes when their app applies it */
+  else if(kind==="dec")await sendChat(t("cpDecMsg",{p:money(c.from)}));
+  else if(kind==="wd")await sendChat(t("cpWdMsg"));
+  renderChat();renderContact();}
 let pcVal=0;
 function openPriceEdit(){pcVal=Math.max(5,matchPrice()+5);$("#pc-input").value=pcVal;$("#chat-price").classList.add("hidden");$("#chat-price-edit").classList.remove("hidden");}
 function closePriceEdit(){$("#chat-price-edit").classList.add("hidden");$("#chat-price").classList.remove("hidden");}
@@ -1223,8 +1266,12 @@ async function sendPriceReq(){if(!match)return;const v=Math.round(Number($("#pc-
   if(!(v>=1&&v<=1000)){toast(t("tryAgain"),"err");return;}if(v===matchPrice()){toast(t("pcSame"),"err");return;}
   const btn=$("#pc-send");btn.disabled=true;
   try{
+    if(match.role==="requester"&&v<matchPrice()){
+      /* lower: the helper has to accept it first */
+      if(await sendChat(t("cpReqMsg",{from:money(matchPrice()),to:money(v)}))){closePriceEdit();toast(t("cpSent",{name:match.name}));renderChat(true);}
+      return;}
     if(match.role==="requester"){
-      /* the person who asked for help sets the price directly (r50); the helper is told in chat */
+      /* higher: the person who asked for help raises it directly (r50); the helper is told in chat */
       const {data,error}=await sb.rpc("update_matched_price",{p_request:match.id,p_amount:v});if(error)throw error;
       const row=Array.isArray(data)?data[0]:data;const nv=Number((row&&row.offer_amount)??v);
       priceReqs=priceReqs.map(r=>r.status==="pending"?{...r,status:"expired"}:r);
@@ -1254,7 +1301,9 @@ function renderChat(scroll){if(openSheet!=="sh-chat")return;const el=$("#chat-li
   /* read receipts: ticks on my messages, and "Read 3:21 PM" under the last one */
   let lastMine=-1;chatMsgs.forEach((m,i)=>{if(m.sender_id===user.id&&!/^Heads up from RoadMate/.test(m.body||""))lastMine=i;});
   const items=chatMsgs.map((m,i)=>({at:m.created_at,i})).concat(priceReqs.map(r=>({at:r.created_at,pc:r}))).sort((a,b)=>new Date(a.at)-new Date(b.at));
-  el.innerHTML=items.length?items.map(it=>{if(it.pc)return priceCardHtml(it.pc);const i=it.i,m=chatMsgs[i];const mine=m.sender_id===user.id,auto=/^Heads up from RoadMate/.test(m.body||"");
+  const cps=cpList();
+  el.innerHTML=items.length?items.map(it=>{if(it.pc)return priceCardHtml(it.pc);const i=it.i,m=chatMsgs[i];
+      const cp=cps.find(c=>c.id===m.id);if(cp)return cpCardHtml(cp);const mine=m.sender_id===user.id,auto=/^Heads up from RoadMate/.test(m.body||"");
       const tick=mine&&!auto?`<i class="tick${m.read_at?" read":""}" aria-label="${esc(m.read_at?t("msgRead"):t("msgSent"))}">${m.read_at?"✓✓":"✓"}</i>`:"";
       const rcpt=i===lastMine?`<div class="rcpt">${esc(m.read_at?t("readAt",{t:tm(m.read_at)}):t("msgSent"))}</div>`:"";
       return `<div class="msg${mine?" me":""}${auto?" auto":""}"><span>${esc(m.body)}</span><time>${esc(tm(m.created_at))}${tick}</time></div>${rcpt}`;}).join("")
@@ -1365,13 +1414,37 @@ function setCallUi(st){if(!match)return;const name=match.name;
     :`<button class="round ghost${call&&call.muted?" on":""}" id="cl-mute" aria-label="${esc(call&&call.muted?t("unmute"):t("mute"))}">${IC.mic}</button><button class="round red" id="cl-end" aria-label="${esc(t("endCall"))}">${IC.phoneDown}</button>`;
   if($("#cl-accept"))$("#cl-accept").onclick=acceptCall;if($("#cl-decline"))$("#cl-decline").onclick=declineCall;
   if($("#cl-mute"))$("#cl-mute").onclick=toggleMute;if($("#cl-end"))$("#cl-end").onclick=()=>endCall(false);}
-function ringOnce(out){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const now=audioCtx.currentTime;
-    (out?[[440,0],[440,.45]]:[[784,0],[988,.18],[784,.36],[988,.54]]).forEach(([f,d])=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-      o.frequency.value=f;g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(out?0.08:0.22,now+d+.03);
-      g.gain.exponentialRampToValueAtTime(0.0001,now+d+.35);o.connect(g).connect(audioCtx.destination);o.start(now+d);o.stop(now+d+.4);});}catch(e){}
-  if(!out)try{navigator.vibrate&&navigator.vibrate([300,150,300]);}catch(e){}}
-function startRing(out){stopRing();ringOnce(out);ringTimer=setInterval(()=>ringOnce(out),out?3000:2200);}
-function stopRing(){clearInterval(ringTimer);ringTimer=null;}
+/* call sounds: incoming = a clear two-tone ring; outgoing = a normal "ring... ring" while it rings on their side */
+let ringEl=null,ringUrls={},ringUnlocked=false;
+function ringWav(out){if(ringUrls[out?1:0])return ringUrls[out?1:0];
+  try{ringUrls[out?1:0]=out
+      ?wavUrl((buf,sr)=>{for(let i=0;i<Math.floor(sr*1.6)&&i<buf.length;i++){const tt=i/sr,env=Math.min(1,tt/.02)*Math.min(1,(1.6-tt)/.05);
+          buf[i]=.42*env*(Math.sin(2*Math.PI*440*tt)+Math.sin(2*Math.PI*480*tt));}},1.7)
+      :wavUrl((buf,sr)=>[[1046,0],[1318,.16],[1046,.32],[1318,.48],[1046,.9],[1318,1.06],[1046,1.22],[1318,1.38]].forEach(([f,d])=>{
+          const st=Math.floor(d*sr),len=Math.floor(.14*sr);for(let j=0;j<len&&st+j<buf.length;j++){const tt=j/sr,env=Math.min(1,tt/.005)*Math.min(1,(.14-tt)/.02);
+            buf[st+j]+=.85*env*(.8*Math.sin(2*Math.PI*f*tt)+.2*Math.sin(4*Math.PI*f*tt));}}),1.6);}catch(e){}
+  return ringUrls[out?1:0];}
+function ringAudio(){if(!ringEl)try{ringEl=new Audio();ringEl.preload="auto";ringEl.setAttribute("playsinline","");}catch(e){ringEl=null;}return ringEl;}
+function primeRing(){const el=ringAudio();if(!el||ringUnlocked||ringTimer)return;
+  try{if(!silentUrl)silentUrl=wavUrl(()=>{},.05);el.src=silentUrl;const pr=el.play();
+    const done=ok=>{try{el.pause();}catch(e){}if(ok)ringUnlocked=true;};
+    if(pr&&pr.then)pr.then(()=>done(true)).catch(()=>done(false));else done(true);}catch(e){}}
+["pointerdown","touchend","keydown"].forEach(ev=>document.addEventListener(ev,primeRing,{passive:true}));
+function ringOnce(out){
+  if(!out){try{if(navigator.audioSession&&!call&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback";}catch(e){}   /* loud, even on silent */
+    try{navigator.vibrate&&navigator.vibrate([300,150,300]);}catch(e){}}
+  if(lsGet("sounds","1")!=="1"&&!out)return;
+  const el=ringAudio(),url=ringWav(out);
+  if(el&&url){try{if(el.src!==url)el.src=url;el.muted=false;el.volume=1;el.currentTime=0;const pr=el.play();if(pr&&pr.catch)pr.catch(()=>ringOnceWeb(out));return;}catch(e){}}
+  ringOnceWeb(out);}
+function ringOnceWeb(out){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const now=audioCtx.currentTime;
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    (out?[[440,0],[480,0],[440,.8],[480,.8]]:[[1046,0],[1318,.16],[1046,.32],[1318,.48]]).forEach(([f,d])=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.frequency.value=f;g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(out?0.3:0.5,now+d+.03);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+d+.35);o.connect(g).connect(audioCtx.destination);o.start(now+d);o.stop(now+d+.4);});}catch(e){}}
+function startRing(out){stopRing();ringOnce(out);ringTimer=setInterval(()=>ringOnce(out),out?4000:2400);}
+function stopRing(){clearInterval(ringTimer);ringTimer=null;try{if(ringEl)ringEl.pause();}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&ringTimer&&incoming&&!call)ringOnce(false);});
 
 /* ---------- safety ---------- */
 function trusted(){try{return JSON.parse(lsGet("trusted:"+(user&&user.id),"null"));}catch(e){return null;}}
@@ -1617,6 +1690,8 @@ function wire(){
   $("#pc-plus").onclick=()=>{$("#pc-input").value=Math.min(1000,(Number($("#pc-input").value)||0)+5);};
   $("#chat-list").addEventListener("click",e=>{const b=e.target.closest("[data-pc-acc],[data-pc-dec],[data-pc-wd]");if(!b)return;b.disabled=true;
     answerPrice(b.dataset.pcAcc||b.dataset.pcDec||b.dataset.pcWd,b.dataset.pcAcc?"acc":b.dataset.pcDec?"dec":"wd");});
+  $("#chat-list").addEventListener("click",e=>{const b=e.target.closest("[data-cp-acc],[data-cp-dec],[data-cp-wd]");if(!b)return;b.disabled=true;
+    answerCp(b.dataset.cpAcc||b.dataset.cpDec||b.dataset.cpWd,b.dataset.cpAcc?"acc":b.dataset.cpDec?"dec":"wd");});
   $("#chat-form").addEventListener("submit",async e=>{e.preventDefault();const i=$("#chat-input"),v=i.value;if(!v.trim())return;
     i.value="";if(!(await sendChat(v)))i.value=v;});
   $("#chat-call").onclick=()=>{hideSheet();startCall();};
