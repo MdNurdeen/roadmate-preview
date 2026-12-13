@@ -367,3 +367,79 @@ html.light .toggle input{background:#d5dae3}
 .counter-card b{font-weight:600}
 .nav-app{display:flex;align-items:center;gap:12px}
 .nav-app i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-weight:700;color:#fff;font-size:13px}
+
+/* ---------- Stage 3 ---------- */
+.contact-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cbtn{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 6px 10px;border-radius:var(--r-md);
+  background:var(--card-2);border:1px solid var(--line);font-size:13px;font-weight:550;color:var(--text)}
+.cbtn:hover{background:var(--card-3)}
+.cbtn .ic{width:21px;height:21px;color:var(--text-2)}
+.cbtn.safety .ic{color:var(--red)}
+.cbtn .badge{position:absolute;top:7px;right:calc(50% - 24px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;
+  font-size:11px;font-style:normal;font-weight:700;display:grid;place-items:center}
+.icon-btn{width:38px;height:38px;border-radius:12px;background:var(--green-soft);color:var(--green);display:grid;place-items:center}
+.icon-btn svg{width:19px;height:19px}
+.sheet.tall{height:88%}
+.chat-list{flex:1 1 auto!important;min-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:4px 2px}
+.chat-empty{text-align:center;margin:auto;max-width:260px}
+.msg{max-width:80%;align-self:flex-start;padding:9px 12px 7px;border-radius:16px 16px 16px 5px;background:var(--card-2);border:1px solid var(--line);font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;border-radius:16px 16px 5px 16px;background:var(--amber-soft);border-color:transparent}
+.msg.auto{max-width:92%;align-self:center;background:transparent;border:1px dashed var(--line-2);color:var(--text-2);font-size:13px;border-radius:12px}
+.msg time{display:block;font-size:10.5px;color:var(--text-3);margin-top:2px;text-align:right}
+.chips.quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips.quick .chip{white-space:nowrap;font-size:13px;padding:7px 11px}
+.chat-form{display:flex;gap:8px}
+.chat-form .input{min-height:46px}
+.chat-form .btn{width:50px;min-height:46px;padding:0;flex:none}
+.chat-form .btn svg{width:20px;height:20px}
+.call-sheet{text-align:center;align-items:center}
+.call-sheet h2{font-size:24px}
+.avatar.xl{width:96px;height:96px;border-radius:30px;font-size:36px;margin:8px auto 0}
+.avatar.sm{width:34px;height:34px;border-radius:11px;font-size:14px;box-shadow:none}
+.call-timer{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.call-actions{display:flex;gap:28px;justify-content:center;margin:10px 0}
+.round{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.round svg{width:28px;height:28px}
+.round.red{background:#e5484d}.round.green{background:#1fa463}
+.round.ghost{background:var(--card-2);color:var(--text);border:1px solid var(--line)}
+.round.ghost.on{background:var(--text);color:var(--bg)}
+a.btn{text-decoration:none}
+.btn svg{width:20px;height:20px}
+.stars{display:flex;justify-content:center;gap:6px}
+.stars button{width:48px;height:48px;color:var(--card-3);display:grid;place-items:center;transition:transform .12s}
+html:not(.light) .stars button{color:#2a3446}
+.stars button svg{width:38px;height:38px}
+.stars button.on{color:var(--amber)}
+.stars button:active{transform:scale(.9)}
+.stars-inline{display:inline-flex;align-items:center;gap:3px;color:var(--amber-text);font-weight:600}
+.stars-inline svg{width:13px;height:13px}
+.badges{display:flex!important;flex-wrap:wrap;gap:5px;margin-top:7px}
+.badges .pill{margin:0;font-size:11.5px;padding:3px 8px;font-weight:550}
+.pill.badge-verified{background:#e6f0ff;color:#2457c5}
+html:not(.light) .pill.badge-verified{background:rgba(80,140,255,.16);color:#8db4ff}
+.pill.badge-first_help,.pill.badge-ten_helps{background:var(--amber-soft);color:var(--amber-text)}
+.pill.badge-good_samaritan{background:var(--green-soft);color:var(--green)}
+.pill.badge-night_owl{background:#ece8ff;color:#5b45c4}
+html:not(.light) .pill.badge-night_owl{background:rgba(140,120,255,.16);color:#b4a6ff}
+.pill.badge-winter_hero{background:#e3f4fb;color:#1b7a9e}
+html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#8fd6f2}
+.standing{position:relative}
+.standing .close{position:absolute;top:8px;right:8px;width:28px;height:28px;background:transparent}
+.standing .close svg{width:15px;height:15px}
+.warn.green{background:var(--green-soft)}
+.warn.green svg{color:var(--green)}
+.paid{display:flex;align-items:center;gap:5px;justify-content:flex-end;font-size:12px;color:var(--text-2);margin-top:3px;cursor:pointer}
+.paid input{width:15px;height:15px;accent-color:var(--green);margin:0}
+#s-trip{background:transparent;pointer-events:none;align-items:flex-start;justify-content:center;padding:calc(14px + var(--safe-t)) 14px}
+.trip-card{pointer-events:auto;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:var(--r-lg);box-shadow:var(--sh-2);
+  padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.trip-card h2{font-size:19px;margin-top:4px}
+#sh-chat{overflow:hidden}
+@media (min-width:760px){.sheet.tall{height:auto}}
+.helper-card .t span.stars-inline{display:inline-flex}
+.helper-card .t .badges span{display:inline-flex}
+#sf-911{background:#e5484d;color:#fff;box-shadow:none}
+#sf-911:hover{background:#d13d42}
+#sf-911 svg{color:#fff}
+#me-body{display:flex;flex-direction:column;gap:18px}
+#me-body .badges{margin-top:2px}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RoadMate admin</title>
+<link rel="stylesheet" href="legal.css">
+<script>try{var t=localStorage.getItem("rm2:theme")||"light";document.documentElement.classList.add(t==="light"?"light":t==="dark"?"dark":"");}catch(e){}</script>
+<style>
+.case{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:14px 0}
+.case h3{margin:0 0 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:#fdecec;color:#c42b2b}
+.tag.banned{background:#222;color:#fff}.tag.unsafe{background:#fff2d2;color:#9a6200}
+.case ul{padding-left:18px;margin:8px 0}.case li{font-size:14.5px}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+button.go{background:#ffb21a;border-color:#ffb21a;color:#14100a}button.bad{background:#d63333;border-color:#d63333;color:#fff}
+small{color:var(--text-2)}
+</style>
+</head>
+<body>
+<main>
+<a class="top" href="./"><i></i>RoadMate</a>
+<h1>Admin</h1>
+<p class="muted">Serious cases only: paused accounts and "Felt unsafe" reports. Payment complaints are not shown here.</p>
+<div id="out"><p class="muted">Loading…</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -47,6 +47,7 @@
       <span class="eyebrow" id="home-eyebrow"></span>
       <h1 id="home-title"></h1>
     </div>
+    <div class="standing hidden" id="standing"></div>
     <div class="availability" id="availability"><span class="dot"></span><span class="txt" id="availability-txt"></span></div>
     <div class="avail-card hidden" id="avail-card">
       <div class="avail-row">
@@ -104,6 +105,8 @@
   <section class="view hidden" id="v-active">
     <div class="state-hero" id="act-hero"></div>
     <div id="act-helper"></div>
+    <div class="contact-bar hidden" id="act-contact"></div>
+    <div id="act-done"></div>
     <ol class="timeline" id="timeline"></ol>
     <div id="act-actions" class="row2"></div>
     <div id="act-info"></div>
@@ -143,6 +146,8 @@
     <div class="state-hero" id="job-hero"></div>
     <div id="job-gear"></div>
     <div id="job-person"></div>
+    <div class="contact-bar" id="job-contact"></div>
+    <div id="job-donebox"></div>
     <ol class="timeline" id="job-timeline"></ol>
     <div id="job-actions" class="stack-s"></div>
     <div id="job-info"></div>
@@ -169,7 +174,11 @@
   <div class="menu-list">
     <label class="menu-item"><span data-ic="bell"></span><span class="t" data-t="sounds"></span><span class="toggle"><input type="checkbox" id="sounds"></span></label>
     <button class="menu-item" id="mi-profile"><span data-ic="user"></span><span class="t" data-t="editName"></span><span class="v" id="mi-name"></span></button>
+    <button class="menu-item" id="mi-me"><span data-ic="star"></span><span class="t" data-t="myProfile"></span><span class="v" id="mi-me-v"></span></button>
     <button class="menu-item" id="mi-history"><span data-ic="clock"></span><span class="t" data-t="historyTitle"></span></button>
+    <button class="menu-item" id="mi-trusted"><span data-ic="shield"></span><span class="t" data-t="trustedTitle"></span><span class="v" id="mi-trusted-v"></span></button>
+    <button class="menu-item" id="mi-blocks"><span data-ic="ban"></span><span class="t" data-t="blockedList"></span></button>
+    <a class="menu-item hidden" id="mi-admin" href="admin.html"><span data-ic="lock"></span><span class="t" data-t="admin"></span></a>
     <button class="menu-item" id="mi-install"><span data-ic="download"></span><span class="t" data-t="installApp"></span></button>
   </div>
   <div class="menu-list">
@@ -293,6 +302,88 @@
     <button class="step" id="ct-plus" aria-label="Raise">+</button></div></div>
   <button class="btn" id="btn-ct-send"><span data-t="sendCounter"></span></button>
 </aside>
+
+
+<aside class="sheet tall" id="sh-chat" aria-label="Chat">
+  <div class="grab"></div>
+  <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="chat-avatar"></div><div class="t"><b id="chat-name"></b><span class="small muted" id="chat-sub"></span></div></div><div style="flex:1"></div>
+    <button class="icon-btn" id="chat-call" aria-label="Call" data-ic="phone"></button><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="chat-list" id="chat-list" aria-live="polite"></div>
+  <div class="chips quick" id="chat-quick"></div>
+  <form class="chat-form" id="chat-form"><input class="input" id="chat-input" maxlength="500" autocomplete="off" enterkeyhint="send"><button class="btn slim" id="chat-send" aria-label="Send" data-ic="sendic"></button></form>
+</aside>
+
+<aside class="sheet center call-sheet" id="sh-call" role="dialog" aria-modal="true" aria-label="Call">
+  <div class="avatar xl" id="call-avatar"></div>
+  <h2 id="call-name"></h2>
+  <p class="muted" id="call-state"></p>
+  <p class="call-timer hidden" id="call-timer">0:00</p>
+  <div class="call-actions" id="call-actions"></div>
+  <p class="tiny faint" data-t="callNoRecord"></p>
+  <audio id="call-audio" autoplay playsinline></audio>
+</aside>
+
+<aside class="sheet" id="sh-safety" aria-label="Safety">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="safetyTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="muted small" data-t="safetyIntro"></p>
+  <a class="btn danger" href="tel:911" id="sf-911"><span data-ic="phone"></span><span data-t="call911"></span></a>
+  <div class="menu-list" id="sf-list"></div>
+</aside>
+
+<aside class="sheet" id="sh-report" aria-label="Report">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 id="rp-title"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="muted small" id="rp-intro"></p>
+  <div class="chips" id="rp-reasons"></div>
+  <textarea class="input" id="rp-note" maxlength="500"></textarea>
+  <button class="btn" id="btn-rp-send"><span data-t="sendReport"></span></button>
+</aside>
+
+<aside class="sheet" id="sh-rate" aria-label="Rating">
+  <div class="grab"></div>
+  <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="rt-avatar"></div><div class="t"><b id="rt-title"></b><span class="small muted" data-t="rateSub"></span></div></div><div style="flex:1"></div><button class="close" id="rt-close" aria-label="Close" data-ic="x"></button></div>
+  <div class="stars" id="rt-stars"></div>
+  <div class="hidden" id="rt-more">
+    <div class="field"><label id="rt-chips-label"></label><div class="chips" id="rt-chips"></div></div>
+    <textarea class="input" id="rt-note" maxlength="300"></textarea>
+    <span class="tiny faint" id="rt-note-hint"></span>
+  </div>
+  <button class="btn" id="btn-rt-send" disabled><span data-t="rateSend"></span></button>
+  <button class="btn ghost" id="btn-rt-skip"><span data-t="rateSkip"></span></button>
+</aside>
+
+<aside class="sheet" id="sh-trusted" aria-label="Trusted contact">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="trustedTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="muted small" data-t="trustedIntro"></p>
+  <input class="input" id="tc-name" maxlength="40" autocomplete="off">
+  <input class="input" id="tc-phone" maxlength="20" inputmode="tel" autocomplete="off">
+  <button class="btn" id="btn-tc-save"><span data-t="save"></span></button>
+  <button class="btn ghost hidden" id="btn-tc-clear"><span data-t="remove"></span></button>
+</aside>
+
+<aside class="sheet" id="sh-blocks" aria-label="Blocked people">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="blockedList"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="menu-list" id="blocks-list"></div>
+</aside>
+
+<aside class="sheet tall" id="sh-me" aria-label="Your profile">
+  <div class="grab"></div>
+  <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="me-avatar"></div><div class="t"><b id="me-name"></b><span class="small muted" id="me-sub"></span></div></div><div style="flex:1"></div><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div id="me-body"></div>
+</aside>
+
+<section class="screen hidden" id="s-trip">
+  <div class="trip-card">
+    <div class="brand-pill" style="position:static;display:inline-flex"><span class="mark" data-ic="mark"></span><span>RoadMate</span></div>
+    <h2 id="trip-title"></h2>
+    <p class="muted small" id="trip-sub"></p>
+    <p class="small" id="trip-status"></p>
+    <a class="btn ghost slim" href="./" data-t="openRoadMate"></a>
+  </div>
+</section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

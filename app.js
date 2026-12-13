@@ -1,10 +1,11 @@
-/* RoadMate — new app, Stage 1 (built from scratch, Dec 2026).
+/* RoadMate — new app (built from scratch, Dec 2026).
    Stage 1: look, sign-in, home, two-tap Get help, live timeline.
+   Stage 2: the helper side. Stage 3: chat, calls, safety, ratings, reports.
    Reuses the existing Supabase backend (tables + RPCs) unchanged. */
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s2";
+const APP_VERSION="2.0-s4";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -80,6 +81,15 @@ const IC={
   car:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5V12l2-5h12l2 5v4.5M4 16.5h16M4 16.5V19M20 16.5V19M7.5 13h.01M16.5 13h.01" /></svg>`,
   star:`<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>`,
   map:`<svg viewBox="0 0 24 24" ${P}><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/></svg>`,
+  chat:`<svg viewBox="0 0 24 24" ${P}><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12z"/></svg>`,
+  phone:`<svg viewBox="0 0 24 24" ${P}><path d="M5 4h3.5l1.5 4-2.2 1.4a11 11 0 0 0 5 5L14.2 12l4 1.5V17a2 2 0 0 1-2 2A13 13 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>`,
+  phoneDown:`<svg viewBox="0 0 24 24" ${P}><path d="M3.5 14.5c4.5-4.6 12.5-4.6 17 0l-2.3 2.3-3-1.3v-2.4a9 9 0 0 0-6.4 0v2.4l-3 1.3z"/></svg>`,
+  shield:`<svg viewBox="0 0 24 24" ${P}><path d="M12 3.5 19 6v5.5c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6z"/><path d="M12 8.5v4M12 15.5h.01"/></svg>`,
+  flag:`<svg viewBox="0 0 24 24" ${P}><path d="M5.5 21V4.5M5.5 5h11l-2 4 2 4h-11"/></svg>`,
+  ban:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>`,
+  mic:`<svg viewBox="0 0 24 24" ${P}><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg>`,
+  share:`<svg viewBox="0 0 24 24" ${P}><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>`,
+  sendic:`<svg viewBox="0 0 24 24" ${P}><path d="M4.5 12 20 4.5 13.5 20l-2-6.5z"/></svg>`,
   google:`<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.2c0-.7-.1-1.4-.2-2.1H12v4h6a5.1 5.1 0 0 1-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-7.9z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.4-2.7l-3.6-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.7H2v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.7 13.9a6.6 6.6 0 0 1 0-4.2V6.8H2a11 11 0 0 0 0 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2 6.8l3.7 2.9C6.6 7.4 9.1 5.4 12 5.4z"/></svg>`};
 function paintIcons(root){(root||document).querySelectorAll("[data-ic]").forEach(el=>{
   if(!el.dataset.icDone){el.insertAdjacentHTML("afterbegin",IC[el.dataset.ic]||"");el.dataset.icDone="1";}});}
@@ -145,7 +155,7 @@ async function ensureSupabase(){if(sb)return sb;
 function redirectUrl(){return location.origin+location.pathname;}
 
 /* ---------- screens ---------- */
-function showScreen(id){["s-auth","s-onboard","s-reset"].forEach(s=>$("#"+s).classList.toggle("hidden",s!==id));
+function showScreen(id){["s-auth","s-onboard","s-reset","s-trip"].forEach(s=>$("#"+s).classList.toggle("hidden",s!==id));
   const inApp=!id;["#topbar","#panel","#btn-locate"].forEach(s=>$(s).classList.toggle("hidden",!inApp));
   if(inApp&&map)setTimeout(()=>map.resize(),50);}
 function bootDone(){const b=$("#boot");b.classList.add("out");setTimeout(()=>b.remove(),300);}
@@ -189,7 +199,7 @@ async function onResetSave(){const p=$("#reset-pass").value;if(p.length<8){setSt
   const {error}=await sb.auth.updateUser({password:p});
   if(error){setStatus("#reset-status",authError(error),"err");return;}
   toast(t("passwordSaved"));await afterSignIn();}
-async function signOut(){hideSheet();if(helperState.on)await stopAvailable(false);stopAll();job=null;try{await sb.auth.signOut();}catch(e){}
+async function signOut(){hideSheet();stopMatch();if(helperState.on)await stopAvailable(false);stopAll();job=null;try{await sb.auth.signOut();}catch(e){}
   user=null;profile=null;active=null;showScreen("s-auth");}
 
 /* ---------- profile + onboarding ---------- */
@@ -227,7 +237,8 @@ function enterApp(){showScreen(null);renderUser();startLocation();ensureMap();
   restoreJob().then(hasJob=>{if(hasJob)return;restoreActive().then(()=>{if(!active)go("home");});});
   loadShift();
   refreshHelpers();clearInterval(timers.helpers);timers.helpers=setInterval(refreshHelpers,20000);
-  loadHistoryCount();registerSW();}
+  loadHistoryCount();registerSW();
+  loadStanding();checkAdmin();renderMenuExtras();setTimeout(checkPendingRating,2500);}
 function stopAll(){Object.values(timers).forEach(x=>{clearInterval(x);clearTimeout(x);});timers={};
   if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
 function avatarHtml(p){const n=(p&&p.first_name)||"?";
@@ -361,7 +372,7 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   const onList=lsGet("waitlist:"+(user&&user.id))==="1";
   $("#btn-waitlist").textContent=onList?t("onWaitlist"):t("joinWaitlist");$("#btn-waitlist").disabled=onList;
   $("#tile-history-v").textContent=historyCount==null?"—":historyCount?t("requestsCount",{n:historyCount}):t("noneYet");
-  renderAvail();renderReqs();
+  renderAvail();renderReqs();renderStanding();
   updateLocateFab();}
 
 function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="type" data-type="${h.id}">
@@ -386,7 +397,7 @@ function renderPrice(){$("#amount-wrap").classList.toggle("hidden",priceFree);$(
   $("#price-extra").textContent=selType&&selType.extra&&!priceFree?t(selType.extra):"";}
 function stepPrice(d){priceVal=Math.max(5,Math.min(500,Math.round((priceVal+d)/5)*5));renderPrice();}
 
-async function sendRequest(){if(sendBusy||!selType)return;
+async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t("pausedTitle"),"err");return;}
   const pos=pinPos||myPos;
   if(!pos||(!pinMoved&&Date.now()-myPosAt>120000)){toast(t("needFreshGps"),"err");startLocation();return;}
   const noteRaw=$("#note").value.trim();
@@ -418,19 +429,20 @@ async function expireReq(r){try{await sb.rpc("cancel_help_request",{p_id:r.id,p_
 function startActive(){go("active");drawAreas([]);clearPin();drawPin(false);
   clearInterval(timers.req);timers.req=setInterval(pollActive,4000);
   if(active.status==="accepted")onAccepted(false);else fitActive();}
-function stopActive(){clearInterval(timers.req);clearInterval(timers.loc);clearInterval(timers.myloc);
+function stopActive(){stopMatch();clearInterval(timers.req);clearInterval(timers.loc);clearInterval(timers.myloc);
   active=null;helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
   drawHelper();drawRoute();clearPin();refreshHelpers();go("home");}
-async function pollActive(){if(!active)return;const id=active.id,was=active.status,prevArrived=active.arrived_at;pollCounters();
+async function pollActive(){if(!active)return;const id=active.id,was=active.status,prevArrived=active.arrived_at,prevDoneH=active.done_by_helper_at;pollCounters();
   try{const {data,error}=await sb.from("help_requests").select("*").eq("id",id).maybeSingle();
     if(error||!data||!active||active.id!==id)return;
     active=data;
     if(isStale(data)){expireReq(data);stopActive();return;}
     if(data.arrived_at&&!(prevArrived)){chime();}
+    if(data.done_by_helper_at&&!prevDoneH){chime();}
     if(data.status==="accepted"&&was!=="accepted"){chime();reqCounters=[];onAccepted(true);}
-    else if(data.status==="open"&&was==="accepted"){toast(t("helperCancelled"));helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
+    else if(data.status==="open"&&was==="accepted"){stopMatch();toast(t("helperCancelled"));helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
       clearInterval(timers.loc);clearInterval(timers.myloc);drawHelper();drawRoute();fitActive();}
-    else if(data.status==="resolved"){toast(t("resolved"));stopActive();return;}
+    else if(data.status==="resolved"){active={...active,...data};finishActive();return;}
     else if(data.status==="cancelled"){toast(t("cancelled"));stopActive();return;}
     renderActive();
   }catch(e){}}
@@ -480,10 +492,10 @@ function renderActive(){if(!active||view!=="active")return;
   /* helper card */
   if(st>=2&&helperProfile){const v=helperVehicle||{};
     const car=[v.colour,v.make].filter(Boolean).join(" ")||(helperProfile.vehicle||"");
-    const rating=Number(helperProfile.rating)>0&&Number(helperProfile.helps_given)>=3?`<span style="color:var(--amber-text);display:inline-flex;gap:3px;align-items:center"><span style="width:14px;height:14px;display:inline-block">${IC.star}</span>${Number(helperProfile.rating).toFixed(1)}</span> · `:"";
+    const rp=repCached(active.helper_id,renderActive);
     $("#act-helper").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(helperProfile)}</div><div class="t"><b>${esc(name)}</b>
-      <span>${rating}${esc(t("helpsCount",{n:Number(helperProfile.helps_given)||0}))}${car?" · "+esc(car):""}</span>
-      ${v.plate?`<span class="plate">${esc(v.plate)}</span>`:""}</div></div>`;}
+      <span>${repLine(helperProfile,rp)}${car?" · "+esc(car):""}</span>
+      ${v.plate?`<span class="plate">${esc(v.plate)}</span>`:""}${badgesHtml(rp,helperProfile)}</div></div>`;}
   else $("#act-helper").innerHTML=countersHtml();
   if(st>=2&&helperProfile&&Array.isArray(helperProfile.gear)&&helperProfile.gear.length){const miss=missingGear(ht.id,helperProfile.gear);
     if(miss.length)$("#act-helper").insertAdjacentHTML("beforeend",`<div class="warn" style="margin-top:10px">${IC.info}<span>${esc(t("mayNeed",{gear:gearNames(miss)[0].toLowerCase()}))}</span></div>`);}
@@ -493,11 +505,13 @@ function renderActive(){if(!active||view!=="active")return;
     return `<li class="${cls}"><span class="b">${n<st?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=st+1?`<span>${esc(t(s[1],{name:name||"A helper"}))}</span>`:""}</span></li>`;}).join("");
   /* actions */
   const acts=[`<button class="btn ghost" id="act-cancel">${esc(t("cancel"))}</button>`];
-  if(st>=2)acts.push(`<button class="btn" id="act-done">${esc(t("markDone"))}</button>`);
+  if(st>=2&&!active.done_by_requester_at)acts.push(`<button class="btn" id="act-done-btn">${esc(t("markDone"))}</button>`);
   else acts.push(`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`);
   $("#act-actions").innerHTML=acts.join("");
   $("#act-cancel").onclick=()=>openCancel(false);
-  if($("#act-done"))$("#act-done").onclick=markDone;
+  if($("#act-done-btn"))$("#act-done-btn").onclick=()=>markDone(false);
+  $("#act-done").innerHTML=doneBoxHtml(active,"requester",name);
+  if(active.status==="accepted")startMatch();renderContact();
   if($("#act-map"))$("#act-map").onclick=fitActive;
   $("#act-info").innerHTML=`<div class="menu-list" style="padding:0 15px"><div class="kv"><span>${esc(t("yourOffer").charAt(0)+t("yourOffer").slice(1).toLowerCase())}</span><b>${esc(money(active.offer_amount))}</b></div>
     ${active.note?`<div class="kv"><span>Note</span><b style="font-weight:500">${esc(active.note)}</b></div>`:""}</div>
@@ -522,11 +536,13 @@ async function confirmCancel(){const btn=$("#btn-cancel-confirm");
     hideSheet();toast(t("cancelled"));stopActive();
   }catch(e){toast(t("cancelFailed"),"err");}
   finally{btn.disabled=false;}}
-async function markDone(){if(!active)return;
-  if(!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
-  try{const {data,error}=await sb.rpc("close_help_request",{p_id:active.id,p_status:"resolved"});
-    if(error)throw error;toast(t("resolved"));stopActive();}
+async function markDone(skipAsk){if(!active)return;
+  if(!skipAsk&&!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
+  try{const row=await confirmDoneFor(active,(helperProfile&&helperProfile.first_name)||"");
+    if(row.status==="resolved")finishActive();else{active={...active,...row};renderActive();}}
   catch(e){toast(t("tryAgain"),"err");}}
+function finishActive(){if(!active)return;const id=active.id,other=active.helper_id,person=helperProfile;
+  toast(t("resolved"));stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
 
 /* ---------- history ---------- */
 async function loadHistoryCount(){try{const {count}=await sb.from("help_requests").select("id",{count:"exact",head:true})
@@ -539,9 +555,11 @@ async function renderHistory(){const list=$("#history-list");list.innerHTML=`<di
     const stTxt={open:t("stOpen"),accepted:t("stAccepted"),resolved:t("stResolved"),cancelled:t("stCancelled")};
     list.innerHTML=data.map(r=>{const ht=typeFor(r.help_type),d=new Date(r.created_at);
       const role=r.helper_id===user.id?"You helped":"You asked";
+      const paid=r.status==="resolved"&&Number(r.offer_amount)>0?`<label class="paid"><input type="checkbox" data-paid="${r.id}"${lsGet("paid:"+r.id)==="1"?" checked":""}><span>${esc(t("paid"))}</span></label>`:"";
       return `<div class="menu-item"><span style="color:var(--amber-text)">${IC[ht.ic]}</span><span class="t"><b style="font-weight:600;display:block">${esc(r.help_type)}</b>
         <span class="small muted">${esc(role)} · ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}))}</span></span>
-        <span style="text-align:right"><b style="display:block;font-weight:600">${esc(money(r.offer_amount))}</b><span class="tiny ${r.status==="resolved"?"":"faint"}" style="${r.status==="resolved"?"color:var(--green)":""}">${esc(stTxt[r.status]||r.status)}</span></span></div>`;}).join("");
+        <span style="text-align:right"><b style="display:block;font-weight:600">${esc(money(r.offer_amount))}</b><span class="tiny ${r.status==="resolved"?"":"faint"}" style="${r.status==="resolved"?"color:var(--green)":""}">${esc(stTxt[r.status]||r.status)}</span>${paid}</span></div>`;}).join("");
+    $$("#history-list [data-paid]").forEach(c=>c.onchange=()=>lsSet("paid:"+c.dataset.paid,c.checked?"1":"0"));
   }catch(e){list.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("tryAgain"))}</span></div>`;}}
 
 /* =====================================================================
@@ -622,6 +640,7 @@ function renderAvail(){const card=$("#avail-card");const on=helperState.on;
 async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
   try{
     if(on){
+      if(isPaused()){toast(t("pausedTitle"),"err");return;}
       if(!myPos){toast(t("needLocForAvail"),"err");startLocation();return;}
       const forever=durPick==="0",hours=forever?12:Number(durPick)||4,a=approxLL(myPos);
       const {data,error}=await sb.rpc("set_alert_shift",{p_active:true,p_lat:a[1],p_lng:a[0],p_radius_km:15,p_hours:hours});
@@ -717,8 +736,8 @@ async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)retur
 function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
   $("#of-eyebrow").textContent=t("ofEyebrow",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}).toUpperCase();
   $("#of-title").textContent=r.help_type;
-  const rating=Number(p.rating)>0&&Number(p.helps_given)>=3?` · ★ ${Number(p.rating).toFixed(1)}`:"";
-  let body=`<div class="helper-card"><div class="avatar md">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${esc(t("areaOnly"))}${rating}</span></div>
+  const rp=repCached(r.requester_id,renderOffer);
+  let body=`<div class="helper-card"><div class="avatar md">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${repLine(p,rp)}</span><span class="tiny faint">${esc(t("areaOnly"))}</span>${badgesHtml(rp,p)}</div>
     <div class="p" style="text-align:right"><b style="font-size:20px;font-weight:600">${esc(money(r.offer_amount))}</b></div></div>`;
   if(r.note)body+=`<div class="menu-list" style="padding:0 14px"><div class="kv"><span>Note</span><b style="font-weight:500">${esc(r.note)}</b></div></div>`;
   if(r._miss.length)body+=`<div class="warn">${IC.info}<span><b>${esc(t("gearWarnTitle"))}</b>${esc(t("gearWarnText",{gear:gearText(r._miss)}))}</span></div>`;
@@ -777,16 +796,19 @@ async function startJob(row,fresh){job=row;selReq=null;reqMarkers.forEach(m=>m.r
   catch(e){jobPerson={first_name:"Them"};}
   if(fresh)toast(t("accepted",{name:jobPerson.first_name}));
   go("job");drawJobPin();fetchJobRoute();
+  if(fresh){const miss=missingGear(typeFor(row.help_type).id,myGear());
+    if(miss.length)setTimeout(()=>sendChat(t("autoGearMsg",{name:(profile&&profile.first_name)||"Your helper",gear:gearNames(miss)[0].toLowerCase()})),600);}
   clearInterval(timers.job);timers.job=setInterval(pollJob,4000);
   clearInterval(timers.jobloc);timers.jobloc=setInterval(pushJobLoc,8000);pushJobLoc();}
-function endJob(msg){clearInterval(timers.job);clearInterval(timers.jobloc);job=null;jobPerson=null;jobRoute=null;
+function endJob(msg){stopMatch();clearInterval(timers.job);clearInterval(timers.jobloc);job=null;jobPerson=null;jobRoute=null;
   clearPin();drawRoute();if(msg)toast(msg);go("home");if(helperState.on)pollRequests();else refreshHelpers();}
 async function pollJob(){if(!job)return;const id=job.id;
   try{const {data}=await sb.from("help_requests").select("*").eq("id",id).maybeSingle();if(!data||!job||job.id!==id)return;
     if(data.status==="cancelled"){chime();endJob(t("requesterCancelledJob",{name:jobPerson.first_name}));return;}
-    if(data.status==="resolved"){endJob(t("jobResolved"));return;}
+    if(data.status==="resolved"){finishJob();return;}
     if(data.status==="open"||data.helper_id!==user.id){endJob(t("helperCancelled2"));return;}
     if(!data.arrived_at&&localArrived[data.id])data.arrived_at=localArrived[data.id];
+    if(data.done_by_requester_at&&!job.done_by_requester_at)chime();
     job=data;if(!jobRoute||Date.now()-jobRouteAt>30000)fetchJobRoute();renderJob();}catch(e){}}
 async function pushJobLoc(){if(!job||!myPos||Date.now()-myPosAt>600000)return;
   try{await sb.rpc("update_request_location",{p_request:job.id,p_lat:myPos[1],p_lng:myPos[0]});}catch(e){}}
@@ -811,18 +833,20 @@ function renderJob(){if(!job||view!=="job")return;const name=jobPerson.first_nam
   $("#job-hero").innerHTML=`<span class="eyebrow">${esc(ht.db.toUpperCase())} · ${esc(money(job.offer_amount))}</span><span class="big">${esc(st>=3?t("jobArrived",{name}):t("jobComing",{name}))}</span>${st<3?eta:""}`;
   const miss=missingGear(ht.id,myGear());
   $("#job-gear").innerHTML=miss.length?`<div class="warn">${IC.info}<span><b>${esc(t("gearMsgTitle"))}</b>${esc(t("gearMsgText",{gear:gearText(miss),tip:(S.tips||{})[ht.id]||""}))}</span></div>`:"";
-  $("#job-person").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(jobPerson)}</div><div class="t"><b>${esc(name)}</b><span>${esc(job.note||ht.db)}</span></div></div>`;
+  const rp=repCached(job.requester_id,renderJob);
+  $("#job-person").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(jobPerson)}</div><div class="t"><b>${esc(name)}</b><span>${repLine(jobPerson,rp)}</span>${job.note?`<span>${esc(job.note)}</span>`:""}${badgesHtml(rp,jobPerson)}</div></div>`;
+  startMatch();renderContact();$("#job-donebox").innerHTML=doneBoxHtml(job,"helper",name);
   const steps=[["jtAcceptT","jtAcceptS"],["jtWayT","jtWayS"],["jtArriveT","jtArriveS"],["jtDoneT","jtDoneS"]];
   const cur=job.arrived_at?4:st>=3?3:2;
   $("#job-timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<cur?"done":n===cur?"now":"";
     return `<li class="${cls}"><span class="b">${n<cur?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=cur+1?`<span>${esc(t(s[1],{name}))}</span>`:""}</span></li>`;}).join("");
   let acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
-  acts+=`<div class="row2">${!job.arrived_at?`<button class="btn ghost" id="job-arrived">${esc(t("imHere"))}</button>`:`<button class="btn ghost" id="job-done">${esc(t("markDone"))}</button>`}<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
+  acts+=`<div class="row2">${!job.arrived_at?`<button class="btn ghost" id="job-arrived">${esc(t("imHere"))}</button>`:(job.done_by_helper_at?"":`<button class="btn ghost" id="job-done">${esc(t("markDone"))}</button>`)}<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
   $("#job-actions").innerHTML=acts;
   $("#job-nav").onclick=openNav;$("#job-cancel").onclick=()=>openCancel(true);
   if($("#job-arrived"))$("#job-arrived").onclick=markArrivedHelper;
-  if($("#job-done"))$("#job-done").onclick=markJobDone;
-  $("#job-info").innerHTML=`<p class="note-pay">${IC.info}<span>${esc(t("payNotice"))}</span></p>`;
+  if($("#job-done"))$("#job-done").onclick=()=>markJobDone(false);
+  $("#job-info").innerHTML=`<p class="note-pay">${IC.info}<span>${esc(t("payNoticeHelper",{name:(jobPerson&&jobPerson.first_name)||"the person you help"}))}</span></p>`;
   updateLocateFab();}
 const localArrived={};
 async function markArrivedHelper(){if(!job)return;
@@ -831,10 +855,13 @@ async function markArrivedHelper(){if(!job)return;
     else{const row=Array.isArray(data)?data[0]:data;if(row)job=row;}
     toast(t("arrivedSent",{name:jobPerson.first_name}));renderJob();}
   catch(e){toast(authError(e),"err");}}
-async function markJobDone(){if(!job)return;
-  if(!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
-  try{const {error}=await sb.rpc("close_help_request",{p_id:job.id,p_status:"resolved"});if(error)throw error;endJob(t("jobResolved"));}
+async function markJobDone(skipAsk){if(!job)return;
+  if(!skipAsk&&!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
+  try{const row=await confirmDoneFor(job,(jobPerson&&jobPerson.first_name)||"");
+    if(row.status==="resolved")finishJob();else{job={...job,...row};renderJob();}}
   catch(e){toast(t("tryAgain"),"err");}}
+function finishJob(){if(!job)return;const id=job.id,other=job.requester_id,person=jobPerson;
+  endJob(t("jobResolved"));setTimeout(()=>openRating(id,other,person,"helper"),400);}
 function openNav(){const d=jobDest();if(!d)return;const ll=d[1]+","+d[0];
   const apps=[["Google Maps","#1a73e8","G",`https://www.google.com/maps/dir/?api=1&destination=${ll}&travelmode=driving`],
     ["Apple Maps","#111","",`https://maps.apple.com/?daddr=${ll}&dirflg=d`],
@@ -862,6 +889,365 @@ async function respondCounter(id,acc){
     if(acc){const row=Array.isArray(data)?data[0]:data;if(row)active.offer_amount=row.amount;toast(t("counterAcceptedReq",{name:c&&c._p.first_name||""}));}
     renderActive();}catch(e){toast(authError(e),"err");}}
 
+/* =====================================================================
+   Stage 3: chat, calls, safety, done by both, ratings, badges,
+   reports and blocks, account standing, waitlist, trip viewer
+   ===================================================================== */
+/* the person you're matched with right now (either side) */
+let match=null;          /* {id, other, name, person, role:"requester"|"helper"} */
+let chatMsgs=[],chatUnread=0,chatBusy=false,lastSig=0,sigBusy=false;
+let call=null,incoming=null,ringTimer=null,iceCache=null,standing=null,myRep=null;
+const repCache=new Map();
+function repCached(uid,rerender){if(!uid)return null;const c=repCache.get(uid);
+  if(!c||Date.now()-c.at>120000){if(!c||!c.loading){repCache.set(uid,{v:c?c.v:null,at:c?c.at:0,loading:true});
+    reputation2(uid).then(v=>{repCache.set(uid,{v,at:Date.now()});if(rerender)rerender();});}}
+  return c?c.v:null;}
+async function reputation2(uid){try{const {data,error}=await sb.rpc("get_reputation",{p_user:uid});return error?null:data;}catch(e){return null;}}
+
+function currentMatch(){
+  if(job&&jobPerson)return {id:job.id,other:job.requester_id,name:jobPerson.first_name||"",person:jobPerson,role:"helper",req:job};
+  if(active&&active.status==="accepted"&&active.helper_id)return {id:active.id,other:active.helper_id,name:(helperProfile&&helperProfile.first_name)||"",person:helperProfile||{},role:"requester",req:active};
+  return null;}
+function startMatch(){const m=currentMatch();if(!m)return;
+  if(match&&match.id===m.id){match=m;return;}
+  stopMatch();match=m;chatMsgs=[];chatUnread=0;lastSig=0;
+  pollChat();timers.chat=setInterval(pollChat,3000);
+  timers.sig=setInterval(pollSignals,2000);pollSignals();}
+function stopMatch(){clearInterval(timers.chat);clearInterval(timers.sig);
+  if(call)endCall(true);if(incoming)hideIncoming();
+  match=null;chatMsgs=[];chatUnread=0;if(openSheet==="sh-chat")hideSheet();}
+
+/* ---------- contact bar (chat / call / safety) ---------- */
+function contactBarHtml(){
+  return `<button class="cbtn" data-cb="chat"><span class="ic">${IC.chat}</span><span>${esc(t("chat"))}</span>${chatUnread?`<i class="badge">${chatUnread>9?"9+":chatUnread}</i>`:""}</button>
+    <button class="cbtn" data-cb="call"><span class="ic">${IC.phone}</span><span>${esc(t("call"))}</span></button>
+    <button class="cbtn safety" data-cb="safety"><span class="ic">${IC.shield}</span><span>${esc(t("safety"))}</span></button>`;}
+function renderContact(){const html=match?contactBarHtml():"";
+  const a=$("#act-contact"),j=$("#job-contact");
+  if(a){a.innerHTML=match&&match.role==="requester"?html:"";a.classList.toggle("hidden",!(match&&match.role==="requester"));}
+  if(j)j.innerHTML=match&&match.role==="helper"?html:"";}
+function onContact(e){const b=e.target.closest("[data-cb]");if(!b)return;
+  if(b.dataset.cb==="chat")openChat();else if(b.dataset.cb==="call")startCall();else openSafety();}
+
+/* ---------- chat ---------- */
+async function pollChat(){if(!match||chatBusy)return;const id=match.id;chatBusy=true;
+  try{const {data,error}=await sb.from("messages").select("*").eq("request_id",id).order("created_at",{ascending:true}).limit(200);
+    if(error||!match||match.id!==id)return;
+    const before=chatMsgs.length,rows=data||[];
+    const fresh=rows.filter(m=>!chatMsgs.find(x=>x.id===m.id)&&m.sender_id!==user.id);
+    chatMsgs=rows;
+    if(openSheet==="sh-chat"&&!document.hidden){if(fresh.length)markRead();chatUnread=0;}
+    else chatUnread=rows.filter(m=>m.sender_id!==user.id&&!m.read_at).length;
+    if(fresh.length&&before>0){chime();
+      if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+        try{new Notification(t("newMessage",{name:match.name}),{body:fresh[fresh.length-1].body,icon:"icon-192.png",tag:"rm-chat-"+id});}catch(e){}}}
+    renderChat();renderContact();
+  }catch(e){}finally{chatBusy=false;}}
+function markRead(){if(match)sb.rpc("mark_messages_read",{p_request:match.id}).then(()=>{},()=>{});}
+function openChat(){if(!match)return;
+  $("#chat-avatar").innerHTML=avatarHtml(match.person);$("#chat-name").textContent=match.name;
+  $("#chat-sub").textContent=typeFor(match.req.help_type).db;
+  const q=(match.role==="helper"?S.quickHelper:S.quickRequester)||[];
+  $("#chat-quick").innerHTML=q.map(x=>`<button class="chip" type="button">${esc(x)}</button>`).join("");
+  $$("#chat-quick .chip").forEach(b=>b.onclick=()=>sendChat(b.textContent));
+  $("#chat-input").placeholder=t("chatPh");
+  showSheet("sh-chat");chatUnread=0;renderContact();renderChat(true);markRead();
+  if(window.innerWidth>=760)setTimeout(()=>$("#chat-input").focus(),120);}
+function renderChat(scroll){if(openSheet!=="sh-chat")return;const el=$("#chat-list");
+  const atEnd=el.scrollHeight-el.scrollTop-el.clientHeight<60;
+  el.innerHTML=chatMsgs.length?chatMsgs.map(m=>{const mine=m.sender_id===user.id,auto=/^Heads up from RoadMate/.test(m.body||"");
+      return `<div class="msg${mine?" me":""}${auto?" auto":""}"><span>${esc(m.body)}</span><time>${esc(new Date(m.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}</time></div>`;}).join("")
+    :`<p class="small muted chat-empty">${esc(t("chatEmpty"))}</p>`;
+  if(scroll||atEnd)el.scrollTop=el.scrollHeight;}
+async function sendChat(text){text=String(text||"").trim().slice(0,500);if(!text||!match)return false;
+  const id=match.id;
+  const {data,error}=await sb.from("messages").insert({request_id:id,sender_id:user.id,body:text}).select().single();
+  if(error){toast(/block/i.test(error.message||"")?t("chatBlocked"):t("chatFailed"),"err");return false;}
+  if(match&&match.id===id&&!chatMsgs.find(x=>x.id===data.id)){chatMsgs.push(data);renderChat(true);}
+  return true;}
+
+/* ---------- calls (WebRTC through the existing call_signals backend; never recorded) ---------- */
+const STUN=[{urls:["stun:stun.l.google.com:19302","stun:stun.cloudflare.com:3478"]}];
+function callSupported(){return typeof RTCPeerConnection!=="undefined"&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);}
+async function iceServers(){if(iceCache&&Date.now()-iceCache.at<6e5)return iceCache.s;
+  try{const {data:s}=await sb.auth.getSession();const tok=s&&s.session&&s.session.access_token;if(!tok)throw 0;
+    const r=await withTimeout(fetch(SB_URL+"/functions/v1/turn-credentials",{method:"POST",
+      headers:{apikey:SB_KEY,Authorization:"Bearer "+tok,"Content-Type":"application/json"},body:"{}"}),4000);
+    const j=await r.json();let l=j&&j.iceServers;if(l&&!Array.isArray(l))l=[l];
+    l=(l||[]).map(e=>({urls:(Array.isArray(e.urls)?e.urls:[e.urls]).filter(u=>typeof u==="string"&&!/:53(\?|$)/.test(u)),
+      ...(e.username?{username:e.username}:{}),...(e.credential?{credential:e.credential}:{})})).filter(e=>e.urls.length);
+    if(l.length){iceCache={s:l,at:Date.now()};return l;}}catch(e){}
+  return STUN;}
+async function sendSig(kind,payload,callId){if(!match)return false;
+  try{const {error}=await sb.rpc("send_call_signal",{p_request:match.id,p_call:callId,p_kind:kind,p_payload:payload||null});return !error;}catch(e){return false;}}
+async function pollSignals(){if(!match||sigBusy)return;const id=match.id;sigBusy=true;
+  try{const {data,error}=await sb.rpc("poll_call_signals",{p_request:id,p_after:lastSig});
+    if(error||!match||match.id!==id)return;
+    for(const s of (data||[])){if(s.id<=lastSig)continue;lastSig=s.id;onSignal(s);}
+  }catch(e){}finally{sigBusy=false;}}
+function onSignal(s){if(!match||s.sender_id!==match.other)return;
+  const fresh=Date.now()-new Date(s.created_at).getTime()<45000;
+  if(s.kind==="offer"){if(!fresh)return;
+    if(call){if(call.state==="calling"&&user.id<s.sender_id)return;   /* both called at once: one side wins */
+      if(call.state==="calling"){const mine=call.id;cleanupCall();sendSig("end",{reason:"glare"},mine);}
+      else{sendSig("busy",null,s.call_id);return;}}
+    if(incoming&&incoming.id===s.call_id)return;
+    incoming={id:s.call_id,sdp:s.payload&&s.payload.sdp,ice:[]};showIncoming();return;}
+  if(incoming&&s.call_id===incoming.id){
+    if(s.kind==="ice"&&s.payload&&s.payload.candidate)incoming.ice.push(s.payload.candidate);
+    else if(s.kind==="end"||s.kind==="decline"){hideIncoming();toast(t("callEnded"));}
+    return;}
+  if(!call||s.call_id!==call.id)return;
+  if(s.kind==="answer"&&s.payload&&s.payload.sdp&&!call.answered){call.answered=true;
+    call.pc.setRemoteDescription({type:"answer",sdp:s.payload.sdp}).then(flushIce).catch(()=>failCall(t("callFailed")));
+    stopRing();setCallUi("connecting");clearTimeout(call.ringTo);
+    call.connTo=setTimeout(()=>{if(call&&call.state!=="in-call")failCall(t("callFailed"));},20000);}
+  else if(s.kind==="ice"&&s.payload&&s.payload.candidate){
+    if(call.pc.remoteDescription)call.pc.addIceCandidate(s.payload.candidate).catch(()=>{});else call.ice.push(s.payload.candidate);}
+  else if(s.kind==="decline")failCall(t("callDeclined",{name:match.name}));
+  else if(s.kind==="busy")failCall(t("callBusy",{name:match.name}));
+  else if(s.kind==="end"){cleanupCall();hideSheet();toast(t("callEnded"));}}
+function flushIce(){if(call)call.ice.splice(0).forEach(c=>call.pc.addIceCandidate(c).catch(()=>{}));}
+function makePc(callId,servers){const pc=new RTCPeerConnection({iceServers:servers});
+  pc.onicecandidate=e=>{if(e.candidate)sendSig("ice",{candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate},callId);};
+  pc.ontrack=e=>{const a=$("#call-audio");a.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);a.play&&a.play().catch(()=>{});};
+  pc.onconnectionstatechange=()=>{if(!call||call.pc!==pc)return;const st=pc.connectionState;
+    if(st==="connected"){stopRing();clearTimeout(call.connTo);clearTimeout(call.ringTo);call.state="in-call";
+      if(!call.startedAt){call.startedAt=Date.now();call.tick=setInterval(()=>{const s=Math.floor((Date.now()-call.startedAt)/1000);
+        $("#call-timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");},500);}
+      setCallUi("in-call");}
+    else if(st==="failed")failCall(t("callFailed"));};
+  return pc;}
+async function getMic(){try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){if(e&&e.name==="NotAllowedError")throw e;return navigator.mediaDevices.getUserMedia({audio:true});}}
+async function startCall(){if(!match)return;if(call||incoming){setCallUi(call?call.state:"incoming");showSheet("sh-call");return;}
+  if(!callSupported()){toast(t("callUnsupported"),"err");return;}
+  let stream;try{stream=await getMic();}catch(e){toast(t("callMic"),"err");return;}
+  const id=(crypto.randomUUID&&crypto.randomUUID())||String(Date.now());
+  const pc=makePc(id,await iceServers());stream.getTracks().forEach(tr=>pc.addTrack(tr,stream));
+  call={id,pc,stream,ice:[],state:"calling",muted:false,startedAt:0};
+  setCallUi("calling");showSheet("sh-call");
+  try{const offer=await pc.createOffer({offerToReceiveAudio:true});await pc.setLocalDescription(offer);
+    if(!(await sendSig("offer",{sdp:offer.sdp},id)))throw new Error("signal");}
+  catch(e){failCall(t("callFailed"));return;}
+  startRing(true);
+  try{sb.functions.invoke("push-alerts",{body:{action:"call",requestId:match.id}}).catch(()=>{});}catch(e){}
+  call.ringTo=setTimeout(()=>{if(call&&call.id===id&&call.state==="calling"){sendSig("end",{reason:"no-answer"},id);failCall(t("callNoAnswer"));}},30000);}
+function showIncoming(){if(!match)return;startRing(false);setCallUi("incoming");showSheet("sh-call");
+  if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){try{new Notification(t("incomingCall",{name:match.name}),{icon:"icon-192.png",tag:"rm-call"});}catch(e){}}
+  incoming.timeout=setTimeout(()=>{if(incoming){hideIncoming();}},35000);}
+function hideIncoming(){if(incoming)clearTimeout(incoming.timeout);incoming=null;stopRing();if(!call&&openSheet==="sh-call")hideSheet();}
+async function acceptCall(){if(!incoming)return;const inc=incoming;clearTimeout(inc.timeout);stopRing();
+  if(!callSupported()){sendSig("decline",{reason:"unsupported"},inc.id);hideIncoming();toast(t("callUnsupported"),"err");return;}
+  let stream;try{stream=await getMic();}catch(e){sendSig("decline",{reason:"mic"},inc.id);hideIncoming();toast(t("callMic"),"err");return;}
+  incoming=null;const pc=makePc(inc.id,await iceServers());stream.getTracks().forEach(tr=>pc.addTrack(tr,stream));
+  call={id:inc.id,pc,stream,ice:inc.ice.slice(),state:"connecting",muted:false,startedAt:0};setCallUi("connecting");
+  try{await pc.setRemoteDescription({type:"offer",sdp:inc.sdp});flushIce();
+    const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+    if(!(await sendSig("answer",{sdp:ans.sdp},inc.id)))throw new Error("signal");}
+  catch(e){failCall(t("callFailed"));return;}
+  call.connTo=setTimeout(()=>{if(call&&call.state!=="in-call")failCall(t("callFailed"));},20000);}
+function declineCall(){if(!incoming)return;sendSig("decline",null,incoming.id);hideIncoming();}
+function cleanupCall(){stopRing();if(!call)return;clearTimeout(call.ringTo);clearTimeout(call.connTo);clearInterval(call.tick);
+  try{call.stream.getTracks().forEach(tr=>tr.stop());}catch(e){}try{call.pc.close();}catch(e){}
+  call=null;const a=$("#call-audio");if(a)a.srcObject=null;}
+function endCall(silent){if(!call)return;sendSig("end",null,call.id);cleanupCall();if(openSheet==="sh-call")hideSheet();if(!silent)toast(t("callEnded"));}
+function failCall(msg){cleanupCall();if(openSheet==="sh-call")hideSheet();toast(msg,"err");}
+function toggleMute(){if(!call)return;call.muted=!call.muted;call.stream.getAudioTracks().forEach(tr=>tr.enabled=!call.muted);setCallUi(call.state);}
+function setCallUi(st){if(!match)return;const name=match.name;
+  $("#call-avatar").innerHTML=avatarHtml(match.person);$("#call-name").textContent=name;
+  $("#call-state").textContent=st==="incoming"?t("incomingCall",{name}):st==="calling"?t("ringing"):st==="connecting"?t("connecting"):t("inCall",{name});
+  $("#call-timer").classList.toggle("hidden",st!=="in-call");
+  $("#call-actions").innerHTML=st==="incoming"
+    ?`<button class="round red" id="cl-decline" aria-label="${esc(t("declineCall"))}">${IC.phoneDown}</button><button class="round green" id="cl-accept" aria-label="${esc(t("acceptCall"))}">${IC.phone}</button>`
+    :`<button class="round ghost${call&&call.muted?" on":""}" id="cl-mute" aria-label="${esc(call&&call.muted?t("unmute"):t("mute"))}">${IC.mic}</button><button class="round red" id="cl-end" aria-label="${esc(t("endCall"))}">${IC.phoneDown}</button>`;
+  if($("#cl-accept"))$("#cl-accept").onclick=acceptCall;if($("#cl-decline"))$("#cl-decline").onclick=declineCall;
+  if($("#cl-mute"))$("#cl-mute").onclick=toggleMute;if($("#cl-end"))$("#cl-end").onclick=()=>endCall(false);}
+function ringOnce(out){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const now=audioCtx.currentTime;
+    (out?[[440,0],[440,.45]]:[[784,0],[988,.18],[784,.36],[988,.54]]).forEach(([f,d])=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.frequency.value=f;g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(out?0.08:0.22,now+d+.03);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+d+.35);o.connect(g).connect(audioCtx.destination);o.start(now+d);o.stop(now+d+.4);});}catch(e){}
+  if(!out)try{navigator.vibrate&&navigator.vibrate([300,150,300]);}catch(e){}}
+function startRing(out){stopRing();ringOnce(out);ringTimer=setInterval(()=>ringOnce(out),out?3000:2200);}
+function stopRing(){clearInterval(ringTimer);ringTimer=null;}
+
+/* ---------- safety ---------- */
+function trusted(){try{return JSON.parse(lsGet("trusted:"+(user&&user.id),"null"));}catch(e){return null;}}
+function openSafety(){if(!match)return;const tc=trusted(),name=match.name;
+  const items=[[`sf-share`,IC.share,t("shareTrip"),t("shareTripSub")]];
+  if(tc)items.push(["sf-text",IC.chat,t("textTrusted",{name:tc.name}),tc.phone]);
+  items.push(["sf-report",IC.flag,t("reportPerson",{name}),""],["sf-block",IC.ban,t("blockPerson",{name}),""]);
+  $("#sf-list").innerHTML=items.map(i=>`<button class="menu-item" id="${i[0]}"><span>${i[1]}</span><span class="t">${esc(i[2])}${i[3]?`<span class="small muted" style="display:block">${esc(i[3])}</span>`:""}</span></button>`).join("");
+  $("#sf-share").onclick=()=>shareTrip(false);if($("#sf-text"))$("#sf-text").onclick=()=>shareTrip(true);
+  $("#sf-report").onclick=()=>openReport(match.other,match.name,match.id,match.role==="requester"?"helper":"requester");$("#sf-block").onclick=blockMatch;
+  showSheet("sh-safety");}
+async function tripLink(){if(!match)return null;
+  const key="trip:"+match.id;let tok=lsGet(key);
+  if(!tok){const {data,error}=await sb.rpc("create_trip_share",{p_request:match.id});const row=Array.isArray(data)?data[0]:data;
+    if(error||!row||!row.token)return null;tok=row.token;lsSet(key,tok);}
+  return redirectUrl()+"?trip="+encodeURIComponent(tok);}
+async function shareTrip(toTrusted){const url=await tripLink();if(!url){toast(t("tripFailed"),"err");return;}
+  let text;
+  if(match.role==="requester"){const v=helperVehicle||{};
+    const who=[match.name,[v.colour,v.make].filter(Boolean).join(" "),v.plate?"plate "+v.plate:""].filter(Boolean).join(", ");
+    text=t("tripText",{who,url});}
+  else text=t("tripTextHelper",{type:typeFor(match.req.help_type).db,url});
+  if(toTrusted){const tc=trusted();if(tc){location.href="sms:"+encodeURIComponent(tc.phone)+(/iPhone|iPad/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent(text);return;}}
+  if(navigator.share){try{await navigator.share({title:"RoadMate",text});return;}catch(e){if(e&&e.name==="AbortError")return;}}
+  try{await navigator.clipboard.writeText(text);toast(t("tripCopied"));}catch(e){toast(url);}}
+function openTrusted(){const tc=trusted()||{};hideSheet(true);
+  $("#tc-name").value=tc.name||"";$("#tc-phone").value=tc.phone||"";
+  $("#tc-name").placeholder=t("trustedName");$("#tc-phone").placeholder=t("trustedPhone");
+  $("#btn-tc-clear").classList.toggle("hidden",!tc.name);showSheet("sh-trusted");}
+function saveTrusted(){const name=$("#tc-name").value.trim().slice(0,40),phone=$("#tc-phone").value.replace(/[^\d+]/g,"").slice(0,16);
+  if(!name||phone.replace(/\D/g,"").length<7){toast(t("trustedPhone"),"err");return;}
+  lsSet("trusted:"+user.id,JSON.stringify({name,phone}));hideSheet();toast(t("trustedSaved"));renderMenuExtras();}
+function clearTrusted(){try{localStorage.removeItem("rm2:trusted:"+user.id);}catch(e){}hideSheet();toast(t("trustedCleared"));renderMenuExtras();}
+
+/* ---------- reports + blocks ---------- */
+let rpTarget=null,rpReason=null;
+/* about: "helper" when reporting the helper (I asked for help), "requester" when reporting the person I helped */
+function openReport(id,name,requestId,about){rpTarget={id,name,requestId};rpReason=null;
+  $("#rp-title").textContent=t("reportTitle",{name});$("#rp-intro").textContent=t("reportIntro",{name});
+  const reasons=about==="helper"?S.reportReasonsAboutHelper:S.reportReasonsAboutRequester;
+  $("#rp-reasons").innerHTML=(reasons||[]).map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("");
+  $$("#rp-reasons .chip").forEach(b=>b.onclick=()=>{rpReason=b.dataset.r;$$("#rp-reasons .chip").forEach(x=>x.classList.toggle("on",x===b));});
+  $("#rp-note").value="";$("#rp-note").placeholder=t("reportNotePh");showSheet("sh-report");}
+async function sendReport(){if(!rpTarget)return;if(!rpReason){toast(t("reportNeedReason"),"err");return;}
+  const btn=$("#btn-rp-send");btn.disabled=true;const note=$("#rp-note").value.trim().slice(0,500)||null;
+  try{let {error}=await sb.rpc("report_user",{p_reported:rpTarget.id,p_request:rpTarget.requestId||null,p_reason:rpReason,p_note:note});
+    if(error&&isMissingFn(error))({error}=await sb.rpc("report_driver",{p_reported:rpTarget.id,p_request:rpTarget.requestId||null,p_reason:rpReason,p_note:note}));
+    if(error)throw error;hideSheet();toast(t("reportSent"));rpTarget=null;}
+  catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
+async function blockMatch(){if(!match)return;const m=match;hideSheet();
+  if(!(await ask(t("blockTitle",{name:m.name}),t("blockText"),t("blockYes"),t("no"))))return;
+  const {error}=await sb.rpc("block_driver",{p_blocked:m.other});if(error){toast(t("tryAgain"),"err");return;}
+  try{if(m.role==="helper"){await sb.rpc("helper_cancel_request",{p_id:m.id,p_reason:"Felt unsafe",p_note:"Blocked"});endJob(null);}
+    else{await sb.rpc("cancel_help_request",{p_id:m.id,p_reason:"Other",p_note:"Blocked"});stopActive();}}catch(e){}
+  toast(t("blocked",{name:m.name}));}
+async function openBlocks(){hideSheet(true);showSheet("sh-blocks");const el=$("#blocks-list");el.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
+  try{const {data,error}=await sb.rpc("list_my_blocks");if(error)throw error;const rows=data||[];
+    el.innerHTML=rows.length?rows.map(r=>`<div class="menu-item"><div class="avatar sm">${avatarHtml(r)}</div><span class="t">${esc(r.first_name||"")}</span>
+      <button class="btn ghost slim" data-unb="${esc(r.driver_id)}" data-n="${esc(r.first_name||"")}">${esc(t("unblock"))}</button></div>`).join("")
+      :`<div class="menu-item"><span class="t muted">${esc(t("noBlocked"))}</span></div>`;
+    $$("#blocks-list [data-unb]").forEach(b=>b.onclick=async()=>{hideSheet();
+      if(!(await ask(t("unblockTitle",{name:b.dataset.n}),t("unblockText"),t("unblock"),t("no")))){openBlocks();return;}
+      const {error}=await sb.rpc("unblock_driver",{p_blocked:b.dataset.unb});toast(error?t("tryAgain"):t("unblocked"),error?"err":"");openBlocks();});
+  }catch(e){el.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("tryAgain"))}</span></div>`;}}
+
+/* ---------- done needs both sides ---------- */
+async function confirmDoneFor(req,otherName){
+  let {data,error}=await sb.rpc("confirm_done",{p_request:req.id});
+  if(error&&isMissingFn(error)){({error}=await sb.rpc("close_help_request",{p_id:req.id,p_status:"resolved"}));if(!error)return {status:"resolved"};}
+  if(error)throw error;const row=Array.isArray(data)?data[0]:data;
+  if(row&&row.status!=="resolved")toast(t("doneAsked",{name:otherName}));
+  return row||{};}
+function doneBoxHtml(req,role,name){if(!req||req.status!=="accepted")return "";
+  const mine=role==="requester"?req.done_by_requester_at:req.done_by_helper_at,theirs=role==="requester"?req.done_by_helper_at:req.done_by_requester_at;
+  if(mine&&!theirs)return `<div class="warn green">${IC.check}<span>${esc(t("doneWaiting",{name}))}</span></div>`;
+  if(theirs&&!mine)return `<div class="counter-card"><b>${esc(t("doneAsk",{name}))}</b><div class="row2"><button class="btn ghost slim" data-done-no>${esc(t("notYet"))}</button><button class="btn slim" data-done-yes>${esc(t("confirmDone"))}</button></div></div>`;
+  return "";}
+
+/* ---------- ratings ---------- */
+let rateFor=null,rateStars=0;
+function openRating(requestId,other,person,role){if(!requestId||!other)return;
+  if(lsGet("rated:"+requestId)==="1")return;
+  rateFor={id:requestId,other,person:person||{first_name:""},role};rateStars=0;
+  const name=rateFor.person.first_name||"";
+  $("#rt-avatar").innerHTML=avatarHtml(rateFor.person);$("#rt-title").textContent=t("rateTitle",{name});
+  $("#rt-stars").innerHTML=[1,2,3,4,5].map(n=>`<button data-s="${n}" aria-label="${n} stars">${IC.star}</button>`).join("");
+  $$("#rt-stars button").forEach(b=>b.onclick=()=>{rateStars=Number(b.dataset.s);renderRateMore();});
+  $("#rt-note").value="";$("#rt-note").placeholder=t("rateNotePh",{name});$("#rt-note-hint").textContent=t("rateNoteHint",{name});
+  $("#rt-more").classList.add("hidden");$("#btn-rt-send").disabled=true;showSheet("sh-rate");}
+function renderRateMore(){$$("#rt-stars button").forEach(b=>b.classList.toggle("on",Number(b.dataset.s)<=rateStars));
+  const good=rateStars>=4;$("#rt-more").classList.remove("hidden");$("#btn-rt-send").disabled=false;
+  $("#rt-chips-label").textContent=good?t("rateWhatGood"):t("rateWhatBad");
+  /* rateFor.role is MY role: a requester rates the helper, a helper rates the requester */
+  const aboutHelper=rateFor.role==="requester";
+  const list=good?(aboutHelper?S.complimentsHelper:S.complimentsRequester):(aboutHelper?S.lowReasonsHelper:S.lowReasonsRequester);
+  $("#rt-chips").innerHTML=(list||[]).map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  $$("#rt-chips .chip").forEach(b=>b.onclick=()=>{if(good)b.classList.toggle("on");else $$("#rt-chips .chip").forEach(x=>x.classList.toggle("on",x===b));});}
+async function sendRating(){if(!rateFor||!rateStars)return;const good=rateStars>=4;
+  const picked=$$("#rt-chips .chip.on").map(b=>b.dataset.c);
+  if(!good&&!picked.length){toast(t("rateNeedReason"),"err");return;}
+  const btn=$("#btn-rt-send");btn.disabled=true;const id=rateFor.id;
+  try{const r1=await sb.rpc("submit_rating",{p_request:id,p_stars:rateStars});
+    const r2=await sb.rpc("save_rating_details",{p_request:id,p_stars:rateStars,p_compliments:good?picked:[],p_reason:good?null:picked[0],p_note:$("#rt-note").value.trim()||null});
+    if(r1.error&&(r2.error||!r2.data))throw r1.error;
+    lsSet("rated:"+id,"1");rateFor=null;hideSheet();toast(t("rateThanks"));}
+  catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
+function skipRating(){if(rateFor){lsSet("rated:"+rateFor.id,"1");sb.rpc("dismiss_rating",{p_request:rateFor.id}).then(()=>{},()=>{});}rateFor=null;hideSheet();}
+async function checkPendingRating(){if(active||job)return;
+  try{const {data,error}=await sb.rpc("pending_rating");if(error)return;const row=Array.isArray(data)?data[0]:data;
+    if(!row||!row.request_id||lsGet("rated:"+row.request_id)==="1")return;
+    const {data:r}=await sb.from("help_requests").select("requester_id,helper_id,closed_at").eq("id",row.request_id).maybeSingle();if(!r)return;
+    /* only ask about help that finished recently; older ones are quietly set aside */
+    if(!r.closed_at||Date.now()-new Date(r.closed_at).getTime()>24*3600e3){lsSet("rated:"+row.request_id,"1");sb.rpc("dismiss_rating",{p_request:row.request_id}).then(()=>{},()=>{});return;}
+    const other=r.requester_id===user.id?r.helper_id:r.requester_id;
+    const {data:p}=await sb.from("profiles").select("id,first_name,photo_data").eq("id",other).maybeSingle();
+    openRating(row.request_id,other,p||{first_name:row.other_name||""},r.requester_id===user.id?"requester":"helper");}catch(e){}}
+
+/* ---------- reputation + badges ---------- */
+async function reputation(uid){if(!uid)return null;const c=repCache.get(uid);if(c&&Date.now()-c.at<120000)return c.v;
+  try{const {data,error}=await sb.rpc("get_reputation",{p_user:uid});if(error)throw error;repCache.set(uid,{v:data,at:Date.now()});return data;}
+  catch(e){return null;}}
+function repLine(p,rep){const stars=rep?rep.stars:(Number(p&&p.rating)>0&&Number(p&&p.helps_given)>=3?Number(p.rating):null);
+  const helps=rep?rep.helps:Number(p&&p.helps_given)||0;const bits=[];
+  if(stars)bits.push(`<span class="stars-inline">${IC.star}${Number(stars).toFixed(1)}</span>`);
+  bits.push(esc(helps?t("helpsCount",{n:helps}):t("newHere")));return bits.join(" · ");}
+function badgesHtml(rep,p){let list=rep&&Array.isArray(rep.badges)?rep.badges:[];
+  if(!rep){if(p&&p.verified)list.push("verified");if(Number(p&&p.helps_given)>=1)list.push("first_help");if(Number(p&&p.helps_given)>=10)list.push("ten_helps");}
+  const top=rep&&Array.isArray(rep.top_compliments)?rep.top_compliments:[];
+  if(!list.length&&!top.length)return "";
+  return `<div class="badges">${list.map(b=>`<span class="pill badge-${b}">${esc((S.badges||{})[b]||b)}</span>`).join("")}${top.map(c=>`<span class="pill">${esc(c.name)}${c.n>1?" ×"+c.n:""}</span>`).join("")}</div>`;}
+async function decorateCard(sel,uid,person){const rep=await reputation(uid);const el=$(sel);if(!el)return;
+  const line=el.querySelector("[data-rep]");if(line)line.innerHTML=repLine(person,rep);
+  const b=el.querySelector("[data-badges]");if(b)b.innerHTML=badgesHtml(rep,person);}
+async function openMe(){hideSheet(true);showSheet("sh-me");
+  $("#me-avatar").innerHTML=avatarHtml(profile);$("#me-name").textContent=profile.first_name||"";$("#me-sub").textContent="";
+  const body=$("#me-body");body.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
+  const rep=await reputation(user.id);repCache.delete(user.id);
+  $("#me-sub").innerHTML=repLine(profile,rep)+(rep&&rep.ratings?" · "+esc(t("ratingsCount",{n:rep.ratings})):"");
+  let notes=[];try{const {data}=await sb.from("rating_details").select("stars,compliments,reason,note,created_at").eq("ratee_id",user.id).not("note","is",null).order("created_at",{ascending:false}).limit(20);notes=data||[];}catch(e){}
+  body.innerHTML=`<div class="field"><label>${esc(t("yourBadges"))}</label>${badgesHtml(rep,profile)||`<p class="small muted">${esc(t("noBadges"))}</p>`}</div>
+    ${rep&&!rep.stars?`<p class="small muted">${esc(t("noRatingsYet"))}</p>`:""}
+    <div class="field"><label>${esc(t("notesForYou"))}</label>${notes.length?`<div class="menu-list" style="padding:0 14px">${notes.map(n=>`<div class="kv"><span>${"★".repeat(n.stars)}</span><b style="font-weight:500">${esc(n.note)}</b></div>`).join("")}</div>`:`<p class="small muted">${esc(t("noNotes"))}</p>`}</div>`;}
+
+/* ---------- account standing ---------- */
+async function loadStanding(){try{const {data,error}=await sb.rpc("my_standing");if(error)return;standing=data;}catch(e){}
+  renderStanding();}
+function isPaused(){return !!(standing&&(standing.status==="paused"||standing.status==="banned"));}
+function renderStanding(){const el=$("#standing");if(!el)return;const st=standing&&standing.status;
+  if(st==="paused"||st==="banned"){el.className="standing warn red";el.innerHTML=`${IC.info}<span><b>${esc(t(st==="paused"?"pausedTitle":"bannedTitle"))}</b>${esc(t(st==="paused"?"pausedText":"bannedText"))}</span>`;}
+  else if(st==="warned"&&lsGet("warnSeen:"+standing.at)!=="1"){el.className="standing warn";el.innerHTML=`${IC.info}<span><b>${esc(t("warnedTitle"))}</b>${esc(t("warnedText"))}</span><button class="close" aria-label="Close" id="warn-x">${IC.x}</button>`;
+    $("#warn-x").onclick=()=>{lsSet("warnSeen:"+standing.at,"1");renderStanding();};}
+  else{el.className="standing hidden";el.innerHTML="";}
+  const p=isPaused();$("#btn-gethelp").disabled=p;$("#avail-switch").disabled=p||availBusy;}
+
+/* ---------- menu extras + waitlist ---------- */
+function renderMenuExtras(){const tc=trusted();$("#mi-trusted-v").textContent=tc?tc.name:t("trustedNone");}
+async function checkAdmin(){try{const {data}=await sb.rpc("is_admin");$("#mi-admin").classList.toggle("hidden",data!==true);}catch(e){}}
+async function joinWaitlist(){const a=myPos?[Math.round(myPos[0]*10)/10,Math.round(myPos[1]*10)/10]:[null,null];
+  try{const {error}=await sb.from("waitlist").upsert({user_id:user.id,area_lat:a[1],area_lng:a[0]});if(error&&!/relation|PGRST205|does not exist/i.test(error.message||""))throw error;}
+  catch(e){toast(t("tryAgain"),"err");return;}
+  lsSet("waitlist:"+user.id,"1");renderHome();toast(t("waitlistJoined"));}
+
+/* ---------- trip viewer (?trip=…), works without signing in ---------- */
+let tripMarker=null;
+async function startTripViewer(token){showScreen("s-trip");$("#topbar").classList.add("hidden");$("#map").classList.add("trip-map");
+  ensureMap();const tick=async()=>{let row=null;
+    try{const {data,error}=await sb.rpc("get_trip_share",{p_token:token});if(!error)row=Array.isArray(data)?data[0]:data;}catch(e){}
+    if(!row){clearInterval(timers.trip);$("#trip-title").textContent=t("tripEnded");$("#trip-sub").textContent=t("tripEndedSub");$("#trip-status").textContent="";
+      if(tripMarker){tripMarker.remove();tripMarker=null;}return;}
+    const name=row.first_name||"";$("#trip-title").textContent=t("tripTitle",{name});
+    $("#trip-sub").textContent=t("tripSub",{type:row.help_type||""});
+    if(!validLL(row.lat,row.lng)){$("#trip-status").textContent=t("tripWaiting",{name});return;}
+    const pos=[Number(row.lng),Number(row.lat)];
+    if(map){if(tripMarker)tripMarker.setLngLat(pos);else{tripMarker=marker("mk-car",IC.car,pos);map.jumpTo({center:pos,zoom:15});}
+      map.easeTo({center:pos,duration:600});}
+    $("#trip-status").textContent=row.updated_at?t("tripUpdated",{ago:ago(row.updated_at)}):"";};
+  await tick();timers.trip=setInterval(tick,10000);}
+
 /* ---------- install ---------- */
 let installEvt=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;});
@@ -885,7 +1271,7 @@ function wire(){
   $("#btn-forgot").onclick=onForgot;$("#btn-google").onclick=onGoogle;$("#btn-reset").onclick=onResetSave;
   $("#btn-onb").onclick=onOnboard;$("#btn-onb-out").onclick=signOut;
   $("#btn-menu").onclick=()=>showSheet("sh-menu");
-  $("#scrim").onclick=()=>{if(confirmResolve)settleConfirm(false);else hideSheet();};
+  $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&(call||incoming))return;if(confirmResolve)settleConfirm(false);else hideSheet();};
   $$("[data-close]").forEach(b=>b.addEventListener("click",()=>hideSheet()));
   $("#confirm-yes").onclick=()=>settleConfirm(true);$("#confirm-no").onclick=()=>settleConfirm(false);
   $$("#theme-seg button").forEach(b=>b.onclick=()=>{lsSet("theme",b.dataset.theme);applyTheme();});
@@ -901,7 +1287,17 @@ function wire(){
   $("#btn-install-now").onclick=async()=>{if(!installEvt)return;installEvt.prompt();installEvt=null;hideSheet();};
   $("#btn-signout").onclick=signOut;
   $("#btn-gethelp").onclick=()=>{if("Notification" in window&&Notification.permission==="default"){try{Notification.requestPermission();}catch(e){}}go("type");};
-  $("#btn-waitlist").onclick=()=>{lsSet("waitlist:"+user.id,"1");renderHome();toast(t("onWaitlist"));};
+  $("#btn-waitlist").onclick=joinWaitlist;
+  $("#act-contact").addEventListener("click",onContact);$("#job-contact").addEventListener("click",onContact);
+  const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
+  $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
+  $("#chat-form").addEventListener("submit",async e=>{e.preventDefault();const i=$("#chat-input"),v=i.value;if(!v.trim())return;
+    i.value="";if(!(await sendChat(v)))i.value=v;});
+  $("#chat-call").onclick=()=>{hideSheet();startCall();};
+  $("#mi-me").onclick=openMe;$("#mi-trusted").onclick=openTrusted;$("#mi-blocks").onclick=openBlocks;
+  $("#btn-tc-save").onclick=saveTrusted;$("#btn-tc-clear").onclick=clearTrusted;
+  $("#btn-rp-send").onclick=sendReport;
+  $("#btn-rt-send").onclick=sendRating;$("#btn-rt-skip").onclick=skipRating;$("#rt-close").onclick=skipRating;
   $$("[data-back]").forEach(b=>b.onclick=()=>go(view==="details"?"type":"home"));
   $("#price-minus").onclick=()=>stepPrice(-5);$("#price-plus").onclick=()=>stepPrice(5);
   $("#price").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,3);e.target.value=v;priceVal=Math.min(500,Number(v)||0);
@@ -919,13 +1315,15 @@ function wire(){
     if(acc)respondCounter(acc.dataset.cacc,true);if(dec)respondCounter(dec.dataset.cdecl,false);});
   $("#btn-cancel-confirm").onclick=confirmCancel;
   $("#btn-locate").onclick=()=>{if(job)drawJobPin();else if(active)fitActive();else if(myPos)flyTo(myPos,15);else startLocation();};
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(confirmResolve)settleConfirm(false);else hideSheet();}});
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&active)pollActive();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(openSheet==="sh-call"&&(call||incoming))return;if(confirmResolve)settleConfirm(false);else hideSheet();}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(active)pollActive();if(match){pollChat();pollSignals();}}});
   const qs=new URLSearchParams(location.search);if(qs.get("anywhere")==="1")lsSet("anywhere","1");if(qs.get("anywhere")==="0")lsSet("anywhere","0");
 }
 
 async function boot(){wire();
   try{await ensureSupabase();}catch(e){bootDone();showScreen("s-auth");setStatus("#auth-status",t("offline"),"err");return;}
+  const trip=new URLSearchParams(location.search).get("trip");
+  if(trip&&/^[\w-]{8,200}$/.test(trip)){bootDone();startTripViewer(trip);return;}
   let recovering=/type=recovery/.test(location.hash);
   sb.auth.onAuthStateChange((evt,session)=>{
     if(evt==="PASSWORD_RECOVERY"){recovering=true;user=session&&session.user;showScreen("s-reset");return;}
