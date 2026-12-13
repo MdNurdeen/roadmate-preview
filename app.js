@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.3";
+const APP_VERSION="2.0-s5.4";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -805,8 +805,7 @@ function showIncoming2(r){if(job||active||!helperState.on)return false;
   $("#inc-body").innerHTML=`<div class="inc-card"><span class="ic">${IC[ht.ic]}</span><div class="t"><b>${esc(r.help_type)}</b>
       <span>${esc(t("incAway",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}))}</span></div>
       <b class="p">${esc(Number(r.offer_amount)>0?money(r.offer_amount):t("freeBadge"))}</b></div>
-    <div class="inc-meta"><span class="area-key"><i></i>${esc(t("incArea"))}</span>${r._miss.length?`<span class="pill amber">${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}</div>
-    ${r.note?`<p class="inc-note">“${esc(r.note)}”</p>`:""}`;
+    ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<span class="g">${IC.info}${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}${r.note?`<span class="n">“${esc(r.note)}”</span>`:""}</div>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
   showSheet("sh-incoming");$("#scrim").classList.remove("on");   /* keep the map clear so you can see where it is */
   playAlert();drawReqArea(r);return true;}
@@ -837,16 +836,19 @@ function alertTone(){if(lsGet("sounds","1")!=="1")return;
   try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}}
 function playAlert(){stopAlert();let n=0;alertTone();alertTimer=setInterval(()=>{if(++n>=3||openSheet!=="sh-incoming"){stopAlert();return;}alertTone();},1600);}
 function stopAlert(){clearInterval(alertTimer);alertTimer=null;}
-function renderReqs(){const box=$("#reqs");const show=isHelper()&&helperState.on&&!active&&!job;
-  box.classList.toggle("hidden",!show);if(!show)return;
-  $("#reqs-count").textContent=openReqs.length?String(openReqs.length):"";
+/* offers live behind the Offers button at the top (not on the home card) */
+function renderReqs(){const show=isHelper()&&helperState.on&&!active&&!job;
+  $("#reqs").classList.add("hidden");
+  $("#btn-offers").classList.toggle("hidden",!show);$("#topbar").classList.toggle("offers-on",show);
+  $("#offers-count").textContent=openReqs.length?String(openReqs.length):"";$("#offers-count").classList.toggle("hidden",!openReqs.length);
+  if(!show){if(openSheet==="sh-offers")hideSheet();return;}
   $("#req-list").innerHTML=openReqs.length?openReqs.map(r=>`<button class="req${r._new?" new":""}" data-id="${r.id}">
       <span class="ic">${IC[r._type.ic]}</span>
       <span class="t"><b>${esc(r.help_type)}${Number(r.offer_amount)<=0?`<span class="pill green">${esc(t("freeBadge"))}</span>`:""}${r._miss.length?`<span class="pill amber">${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}${skippedReqs.has(r.id)?`<span class="pill">${esc(t("skippedBadge"))}</span>`:""}</b>
       <span>${esc(t("reqKm",{km:r._km.toFixed(1)}))} · ${esc(ago(r.reopened_at||r.created_at))}${r.note?" · "+esc(r.note):""}</span></span>
       <span class="p">${esc(money(r.offer_amount))}</span></button>`).join("")
     :`<p class="small muted" style="padding:6px 2px">${esc(t("noRequests"))}</p>`;
-  $$("#req-list .req").forEach(b=>b.onclick=()=>openOffer(b.dataset.id));
+  $$("#req-list .req").forEach(b=>b.onclick=()=>{hideSheet();openOffer(b.dataset.id);});
   updateLocateFab();}
 function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!map||job||active||!helperState.on)return;
   openReqs.slice(0,30).forEach(r=>{const m=marker("mk-req",IC[r._type.ic],[Number(r.approx_lng),Number(r.approx_lat)]);
@@ -1485,6 +1487,7 @@ function wire(){
   $("#act-contact").addEventListener("click",onContact);$("#job-contact").addEventListener("click",onContact);
   const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
   $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
+  $("#btn-offers").onclick=()=>{renderReqs();showSheet("sh-offers");};
   $("#inc-later").onclick=()=>{if(incReq)skippedReqs.add(incReq.id);hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
   $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(id)openOffer(id);};
   $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;const b=$("#inc-accept");b.disabled=true;

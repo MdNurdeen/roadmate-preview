@@ -33,6 +33,7 @@
 
 <header class="topbar hidden" id="topbar">
   <div class="brand-pill"><span class="mark" data-ic="mark"></span><span data-t="appName"></span></div>
+  <button class="offers-btn hidden" id="btn-offers" aria-label="Offers near you"><span class="ic" data-ic="handshake"></span><span data-t="offersBtn"></span><i class="cnt" id="offers-count"></i></button>
   <div class="spacer"></div>
   <button class="avatar" id="btn-menu" aria-label="Menu"></button>
 </header>
@@ -56,7 +57,7 @@
       </div>
       <div class="chips dur hidden" id="avail-dur"></div>
     </div>
-    <div class="reqs hidden" id="reqs"><div class="reqs-head"><span class="eyebrow" data-t="nearbyRequests"></span><span class="tiny faint" id="reqs-count"></span></div><div id="req-list"></div></div>
+    <div class="reqs hidden" id="reqs"><div class="reqs-head"><span class="eyebrow" data-t="nearbyRequests"></span><span class="tiny faint" id="reqs-count"></span></div></div>
     <div class="waitlist hidden" id="waitlist">
       <p id="waitlist-txt"></p>
       <button class="btn slim" id="btn-waitlist"></button>
@@ -287,12 +288,18 @@
   </div>
 </section>
 
+<aside class="sheet" id="sh-offers" aria-label="Offers near you">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="offersTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="small muted" data-t="offersSub"></p>
+  <div class="offers-list" id="req-list"></div>
+</aside>
+
 <aside class="sheet incoming" id="sh-incoming" role="alertdialog" aria-label="New request nearby">
   <div class="grab"></div>
-  <div class="sheet-head"><span class="inc-live"><i></i><span data-t="incEyebrow"></span></span><div style="flex:1"></div><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="sheet-head"><span class="inc-live"><i></i><span data-t="incEyebrow"></span></span><div style="flex:1"></div><button class="close" id="inc-later" aria-label="Not now" data-ic="x"></button></div>
   <div id="inc-body"></div>
-  <button class="btn" id="inc-accept"></button>
-  <div class="row2"><button class="btn ghost" id="inc-later"><span data-t="notNow"></span></button><button class="btn ghost" id="inc-view"><span data-t="incDetails"></span></button></div>
+  <div class="inc-acts"><button class="btn ghost" id="inc-view"><span data-t="incDetails"></span></button><button class="btn" id="inc-accept"></button></div>
 </aside>
 
 <aside class="sheet" id="sh-nav" aria-label="Navigate">
