@@ -533,3 +533,7 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .inc-card .t span{font-size:14px;color:var(--text-2)}.inc-card .p{font-size:24px;font-weight:650;letter-spacing:-.03em}
 .inc-note{font-size:14.5px;color:var(--text-2);margin:0}
 #sh-incoming .row2 .btn{min-height:46px}
+
+/* profile button on the map: solid card with an amber ring, so it never blends into the map */
+#btn-menu{width:44px;height:44px;border-radius:14px;background:var(--card);border:2px solid var(--amber);box-shadow:var(--sh-2),0 0 0 3px var(--card);color:var(--text);font-weight:650}
+#btn-menu img{border-radius:11px}
