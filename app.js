@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.7";
+const APP_VERSION="2.0-s5.8";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -112,7 +112,7 @@ function toast(msg,kind){const el=$("#toast");el.textContent=msg;el.classList.to
 let openSheet=null;
 function showSheet(id){if(openSheet&&openSheet!==id)hideSheet(true);
   openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");}
-function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();}$("#"+openSheet).classList.remove("on");openSheet=null;
+function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;
   if(!keepScrim)$("#scrim").classList.remove("on");}
 let confirmResolve=null;
 function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
@@ -258,6 +258,7 @@ function startLocation(){if(!navigator.geolocation){geoDenied=true;renderHome();
   watchId=navigator.geolocation.watchPosition(p=>{const first=!myPos;
       myPos=[p.coords.longitude,p.coords.latitude];myPosAt=Date.now();myAcc=p.coords.accuracy;geoDenied=false;
       drawMe();if(first){flyTo(myPos,14.5);refreshHelpers();}
+      if(linkTo)drawLink(linkTo,first);
       if(view==="details"&&!pinMoved){pinPos=[...myPos];drawPin(true);renderLocText();}
       renderHome();},
     err=>{if(err.code===1){geoDenied=true;renderHome();}},
@@ -293,12 +294,35 @@ function restyleMap(){if(mapFallback)return;
     try{if(map.getLayer("landcover_wood"))map.setLayoutProperty("landcover_wood","visibility","none");}catch(e){}setPaint("landuse_park","fill-color","#0d1a17");setPaint("landcover_wood","fill-color","#0c1814");
     setPaint("highway_minor","line-color","#1b2432");setPaint("highway_major_inner","line-color","#28303d");setPaint("highway_major_subtle","line-color","#28303d");
     setPaint("highway_motorway_inner","line-color","#4a3a17");setPaint("highway_motorway_subtle","line-color","#3a2f16");}
-  drawRoute();}
+  drawRoute();if(linkTo)drawLink(linkTo,false);}
 /* Centre a point in the part of the map you can see (not under the card).
    Uses an offset, not map padding: padding sticks to the map and would make later fitBounds calls fail. */
 function flyTo(pos,zoom){if(!map||!pos)return;
   const pad=window.innerWidth>=760?{left:460,top:80,right:40,bottom:40}:{top:90,bottom:sheetPad(),left:20,right:20};
   map.easeTo({center:pos,zoom:zoom||map.getZoom(),offset:[(pad.left-pad.right)/2,(pad.top-pad.bottom)/2],duration:700});}
+/* offers: a dashed line from me to the requester's area, so you can see where they are from you */
+let linkTo=null;
+function drawLink(to,fit,bottomPad){linkTo=to;if(!map||!to)return;
+  if(!mapReady){map.once("style.load",()=>setTimeout(()=>{if(linkTo===to)drawLink(to,fit,bottomPad);},50));return;}const id="rm-link";
+  if(!myPos){clearLink(true);if(fit)flyTo(to,14);return;}
+  try{const data={type:"Feature",geometry:{type:"LineString",coordinates:[myPos,to]}};
+    if(map.getSource(id))map.getSource(id).setData(data);
+    else{map.addSource(id,{type:"geojson",data});
+      map.addLayer({id:id+"-casing",type:"line",source:id,layout:{"line-cap":"round"},paint:{"line-color":"#ffffff","line-width":7,"line-opacity":.9}});
+      map.addLayer({id:id+"-line",type:"line",source:id,layout:{"line-cap":"round"},paint:{"line-color":"#f5a300","line-width":3.5,"line-dasharray":[1.5,1.6]}});}
+    if(fit){const b=new maplibregl.LngLatBounds(myPos,myPos);b.extend(to);
+      requestAnimationFrame(()=>{let bp=bottomPad!=null?bottomPad():sheetPad();
+        /* small screen and a tall card: lower the card so the map has room for both of you */
+        if(bottomPad==null&&isPhone()&&window.innerHeight-bp<260&&sheet.state!=="peek"){setSheet("peek",false);bp=sheetPad();}
+        const pad=window.innerWidth>=760?{left:470,right:80,top:90,bottom:60}:{top:80,bottom:Math.min(window.innerHeight-160,bp+30),left:50,right:50};
+        map.fitBounds(b,{padding:pad,maxZoom:15,duration:800});});}
+  }catch(e){}}
+/* the offer card grows as the person's rating and badges load: keep both of you in view above it */
+let linkRefitT=null,lastPanelH=0;
+try{new ResizeObserver(()=>{const h=$("#panel").offsetHeight;if(Math.abs(h-lastPanelH)<24)return;lastPanelH=h;
+  if(view==="offer"&&linkTo){clearTimeout(linkRefitT);linkRefitT=setTimeout(()=>{if(view==="offer"&&linkTo)drawLink(linkTo,true);},250);}}).observe(document.getElementById("panel"));}catch(e){}
+function clearLink(keepTarget){if(!keepTarget)linkTo=null;if(!map)return;
+  try{["rm-link-line","rm-link-casing"].forEach(l=>{if(map.getLayer(l))map.removeLayer(l);});if(map.getSource("rm-link"))map.removeSource("rm-link");}catch(e){}}
 function marker(cls,html,pos,opts){const el=document.createElement("div");el.className=cls;el.innerHTML=html||"";
   return new maplibregl.Marker({element:el,anchor:(opts&&opts.anchor)||"center",draggable:!!(opts&&opts.draggable)}).setLngLat(pos).addTo(map);}
 function drawMe(){if(!map||!myPos)return;if(markers.me)markers.me.setLngLat(myPos);else markers.me=marker("mk-me","",myPos);}
@@ -359,7 +383,7 @@ function go(v){const from=view;view=v;["home","type","details","active","history
   if(v==="history")renderHistory();
   if(v==="job")renderJob();
   if(v==="offer")renderOffer();
-  if(v!=="offer"){clearInterval(counterPoll);}
+  if(v!=="offer"){clearInterval(counterPoll);if(openSheet!=="sh-incoming")clearLink();}
   if(v!==from)sheet.state=(v==="job"||(v==="active"&&active&&active.status==="accepted"))?"peek":"full";
   updateLocateFab();}
 function updateLocateFab(){requestAnimationFrame(applySheet);}
@@ -400,7 +424,8 @@ function applySheet(){const p=$("#panel");if(!p)return;
 function setSheet(st,refit){if(!isPhone())return;if(sheet.state===st){applySheet();return;}
   sheet.state=st;applySheet();if(refit)setTimeout(refitMap,60);}
 function refitMap(){if(view==="active"&&active&&active.status==="accepted")fitActive();
-  else if(view==="job"&&job)drawJobPin();}
+  else if(view==="job"&&job)drawJobPin();
+  else if(view==="offer"&&linkTo)drawLink(linkTo,true);}
 function initSheet(){const p=$("#panel"),g=$("#grab");
   const toggle=()=>setSheet(sheet.state==="peek"?"full":"peek",true);
   g.addEventListener("click",toggle);
@@ -517,13 +542,14 @@ async function pollActive(){if(!active)return;const id=active.id,was=active.stat
     active=data;
     if(isStale(data)){expireReq(data);stopActive();return;}
     if(data.arrived_at&&!(prevArrived)){chime();}
-    if(data.done_by_helper_at&&!prevDoneH){chime();}
+    const justDoneH=data.done_by_helper_at&&!prevDoneH&&!data.done_by_requester_at;
     if(data.status==="accepted"&&was!=="accepted"){chime();reqCounters=[];setSheet("peek",false);onAccepted(true);}
     else if(data.status==="open"&&was==="accepted"){stopMatch();toast(t("helperCancelled"));helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
       clearInterval(timers.loc);clearInterval(timers.myloc);drawHelper();drawRoute();fitActive();}
-    else if(data.status==="resolved"){active={...active,...data};finishActive();return;}
+    else if(data.status==="resolved"){active={...active,...data};finishActive(true);return;}
     else if(data.status==="cancelled"){toast(t("cancelled"));stopActive();return;}
     renderActive();
+    if(justDoneH)doneAlert((helperProfile&&helperProfile.first_name)||t("yourHelper"),false);
   }catch(e){}}
 async function onAccepted(fresh){
   try{const {data}=await sb.from("profiles").select("*").eq("id",active.helper_id).maybeSingle();
@@ -583,10 +609,10 @@ function renderActive(){if(!active||view!=="active")return;
   $("#timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<st?"done":n===st?"now":"";
     return `<li class="${cls}"><span class="b">${n<st?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=st+1?`<span>${esc(t(s[1],{name:name||"A helper"}))}</span>`:""}</span></li>`;}).join("");
   /* actions */
-  const acts=[`<button class="btn ghost" id="act-cancel">${esc(t("cancel"))}</button>`];
-  if(st>=2&&!active.done_by_requester_at)acts.push(`<button class="btn" id="act-done-btn">${esc(t("markDone"))}</button>`);
-  else acts.push(`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("showMap"))}</button>`);
+  const canDone=st>=2&&!active.done_by_requester_at&&!active.done_by_helper_at;   /* if they already said done, the question box below has the button */
+  const acts=[`<button class="btn ghost" id="act-cancel">${esc(t("cancel"))}</button>`,`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("showMap"))}</button>`];
   $("#act-actions").innerHTML=acts.join("");
+  $("#act-donebtn").innerHTML=canDone?`<button class="btn done-big" id="act-done-btn">${IC.check}<span>${esc(t("markDone"))}</span></button>`:"";
   $("#act-cancel").onclick=()=>openCancel(false);
   if($("#act-done-btn"))$("#act-done-btn").onclick=()=>markDone(false);
   $("#act-done").innerHTML=doneBoxHtml(active,"requester",name);
@@ -620,8 +646,8 @@ async function markDone(skipAsk){if(!active)return;
   try{const row=await confirmDoneFor(active,(helperProfile&&helperProfile.first_name)||"");
     if(row.status==="resolved")finishActive();else{active={...active,...row};renderActive();}}
   catch(e){toast(t("tryAgain"),"err");}}
-function finishActive(){if(!active)return;const id=active.id,other=active.helper_id,person=helperProfile;
-  toast(t("resolved"));stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
+function finishActive(byOther){if(!active)return;const id=active.id,other=active.helper_id,person=helperProfile;
+  if(byOther&&!active.done_by_requester_at){alertTone();toast(t("doneByOther",{name:(person&&person.first_name)||t("yourHelper")}));}else toast(t("resolved"));stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
 
 /* ---------- history ---------- */
 async function loadHistoryCount(){try{const {count}=await sb.from("help_requests").select("id",{count:"exact",head:true})
@@ -823,11 +849,13 @@ function showIncoming2(r){if(job||active||!helperState.on)return false;
     ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
   showSheet("sh-incoming");$("#scrim").classList.remove("on");   /* keep the map clear so you can see where it is */
-  playAlert();drawReqArea(r);return true;}
+  playAlert();drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);return true;}
 /* approximate area of the request: the server only shares a rounded location (about 1 km), so show a shaded circle */
 function circleCoords(c,km){const pts=[],n=48,dLat=km/111.32,dLng=km/(111.32*Math.cos(c[1]*Math.PI/180));
   for(let i=0;i<=n;i++){const a=i/n*2*Math.PI;pts.push([c[0]+dLng*Math.cos(a),c[1]+dLat*Math.sin(a)]);}return pts;}
-function drawReqArea(r){if(!map||!mapReady)return;const c=[Number(r.approx_lng),Number(r.approx_lat)];const id="rm-area";
+function drawReqArea(r){if(!map)return;
+  if(!mapReady){const again=()=>{if(openSheet==="sh-incoming"&&incReq&&incReq.id===r.id){drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);}};
+    map.once("style.load",()=>setTimeout(again,50));return;}const c=[Number(r.approx_lng),Number(r.approx_lat)];const id="rm-area";
   try{const data={type:"Feature",geometry:{type:"Polygon",coordinates:[circleCoords(c,0.8)]}};
     if(map.getSource(id))map.getSource(id).setData(data);
     else{map.addSource(id,{type:"geojson",data});
@@ -905,14 +933,14 @@ function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!ma
 
 /* ---------- one request, seen by the helper ---------- */
 async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;
-  go("offer");flyTo([Number(selReq.approx_lng),Number(selReq.approx_lat)],14);renderOffer();
+  go("offer");renderOffer();drawLink([Number(selReq.approx_lng),Number(selReq.approx_lat)],true);
   try{const {data}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").eq("id",selReq.requester_id).maybeSingle();
     selReq._person=data||{first_name:"Someone"};}catch(e){selReq._person={first_name:"Someone"};}
   try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",id).eq("helper_id",user.id).maybeSingle();
     if(error&&isMissingColumn(error))sqlV2=false;else if(!error)sqlV2=true;
     counterRow=data||null;if(counterRow&&counterRow.status==="accepted")selReq.offer_amount=counterRow.amount;
     if(counterRow&&["pending","declined","accepted"].includes(counterRow.status))startCounterPoll();}catch(e){}
-  renderOffer();}
+  renderOffer();if(view==="offer"&&selReq)setTimeout(()=>{if(view==="offer"&&linkTo)drawLink(linkTo,true);},350);}
 function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
   $("#of-eyebrow").textContent=t("ofEyebrow2");
   $("#of-title").textContent=t("ofTitle2",{name:(r._person&&r._person.first_name)||"…"});
@@ -998,12 +1026,13 @@ function endJob(msg){stopMatch();clearInterval(timers.job);clearInterval(timers.
 async function pollJob(){if(!job)return;const id=job.id;
   try{const {data}=await sb.from("help_requests").select("*").eq("id",id).maybeSingle();if(!data||!job||job.id!==id)return;
     if(data.status==="cancelled"){chime();endJob(t("requesterCancelledJob",{name:jobPerson.first_name}));return;}
-    if(data.status==="resolved"){finishJob();return;}
+    if(data.status==="resolved"){job={...job,...data};finishJob(true);return;}
     if(data.status==="open"||data.helper_id!==user.id){endJob(t("helperCancelled2"));return;}
     if(!data.arrived_at&&localArrived[data.id])data.arrived_at=localArrived[data.id];
-    if(data.done_by_requester_at&&!job.done_by_requester_at)chime();
+    const justDoneR=data.done_by_requester_at&&!job.done_by_requester_at&&!data.done_by_helper_at;
     if(Number(data.offer_amount)!==Number(job.offer_amount)&&!priceReqs.some(r=>r.status==="accepted"&&Number(r.to_amount)===Number(data.offer_amount))){chime();toast(t("priceChangedBy",{name:jobPerson.first_name||"",p:money(data.offer_amount)}));}
-    job=data;if(!jobRoute||Date.now()-jobRouteAt>30000)fetchJobRoute();renderJob();}catch(e){}}
+    job=data;if(!jobRoute||Date.now()-jobRouteAt>30000)fetchJobRoute();renderJob();
+    if(justDoneR)doneAlert(jobPerson.first_name||"",true);}catch(e){}}
 async function pushJobLoc(){if(!job||!myPos||Date.now()-myPosAt>600000)return;
   try{await sb.rpc("update_request_location",{p_request:job.id,p_lat:myPos[1],p_lng:myPos[0]});}catch(e){}}
 function jobDest(){return validLL(job&&job.exact_lat,job&&job.exact_lng)?[Number(job.exact_lng),Number(job.exact_lat)]:null;}
@@ -1034,8 +1063,12 @@ function renderJob(){if(!job||view!=="job")return;const name=jobPerson.first_nam
   const cur=job.arrived_at?4:st>=3?3:2;
   $("#job-timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<cur?"done":n===cur?"now":"";
     return `<li class="${cls}"><span class="b">${n<cur?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=cur+1?`<span>${esc(t(s[1],{name}))}</span>`:""}</span></li>`;}).join("");
-  let acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
-  acts+=`<div class="row2">${!job.arrived_at?`<button class="btn ghost" id="job-arrived">${esc(t("imHere"))}</button>`:(job.done_by_helper_at?"":`<button class="btn ghost" id="job-done">${esc(t("markDone"))}</button>`)}<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
+  let acts;
+  if(job.arrived_at&&!job.done_by_helper_at&&!job.done_by_requester_at)
+    acts=`<button class="btn done-big" id="job-done">${IC.check}<span>${esc(t("markDone"))}</span></button>
+      <div class="row2"><button class="btn ghost" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navShort"))}</button><button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
+  else{acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
+    acts+=`<div class="row2">${!job.arrived_at?`<button class="btn ghost" id="job-arrived">${esc(t("imHere"))}</button>`:""}<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;}
   $("#job-actions").innerHTML=acts;
   $("#job-nav").onclick=openNav;$("#job-cancel").onclick=()=>openCancel(true);
   if($("#job-arrived"))$("#job-arrived").onclick=markArrivedHelper;
@@ -1054,8 +1087,9 @@ async function markJobDone(skipAsk){if(!job)return;
   try{const row=await confirmDoneFor(job,(jobPerson&&jobPerson.first_name)||"");
     if(row.status==="resolved")finishJob();else{job={...job,...row};renderJob();}}
   catch(e){toast(t("tryAgain"),"err");}}
-function finishJob(){if(!job)return;const id=job.id,other=job.requester_id,person=jobPerson;
-  endJob(t("jobResolved"));setTimeout(()=>openRating(id,other,person,"helper"),400);}
+function finishJob(byOther){if(!job)return;const id=job.id,other=job.requester_id,person=jobPerson;
+  if(byOther&&!job.done_by_helper_at)alertTone();
+  endJob(byOther&&!job.done_by_helper_at?t("doneByOther",{name:(person&&person.first_name)||""}):t("jobResolved"));setTimeout(()=>openRating(id,other,person,"helper"),400);}
 function openNav(){const d=jobDest();if(!d)return;const ll=d[1]+","+d[0];
   const apps=[["Google Maps","#1a73e8","G",`https://www.google.com/maps/dir/?api=1&destination=${ll}&travelmode=driving`],
     ["Apple Maps","#111","",`https://maps.apple.com/?daddr=${ll}&dirflg=d`],
@@ -1403,6 +1437,11 @@ async function confirmDoneFor(req,otherName){
   if(error)throw error;const row=Array.isArray(data)?data[0]:data;
   if(row&&row.status!=="resolved")toast(t("doneAsked",{name:otherName}));
   return row||{};}
+function doneAlert(name,isJob){
+  toast(t("doneAsk",{name}));
+  if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){try{new Notification(t("doneAsk",{name}),{body:t("doneAskSub"),icon:"icon-192.png",tag:"rm-done"});}catch(e){}}
+  playAlert(()=>{const r=isJob?job:active;if(!r)return false;return isJob?!!(r.done_by_requester_at&&!r.done_by_helper_at):!!(r.done_by_helper_at&&!r.done_by_requester_at);});
+  setTimeout(()=>{if(isPhone())setSheet("full",false);const el=$(isJob?"#job-donebox":"#act-done");if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"center"});},300);}
 function doneBoxHtml(req,role,name){if(!req||req.status!=="accepted")return "";
   const mine=role==="requester"?req.done_by_requester_at:req.done_by_helper_at,theirs=role==="requester"?req.done_by_helper_at:req.done_by_requester_at;
   if(mine&&!theirs)return `<div class="warn green">${IC.check}<span>${esc(t("doneWaiting",{name}))}</span></div>`;

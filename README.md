@@ -45,3 +45,6 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
    - The Available switch turns on straight away, using your last duration. The hour choices show for a few seconds so you can change it.
    - The RoadMate logo is gone from the map. The Offers button uses that corner.
    - supabase-v2.sql: a helper can now withdraw an accepted counter-offer (pass) while the request is still open.
+8. Line to the requester, louder "It's done" (2.0-s5.8)
+   - The offer screen and the new-request card draw a dashed line from you to the requester's area, and fit you both on the map.
+   - "It's done" is a big green button. When one person taps it, the other gets a ring, a message, and the card opens at the "Yes, it's done" question (or a phone notification if the app is in the background).

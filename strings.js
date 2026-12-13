@@ -167,6 +167,7 @@ window.STRINGS={en:{
   unblock:"Unblock",unblockTitle:"Unblock {name}?",unblockText:"You could be matched with each other again.",unblocked:"Unblocked.",
   /* done, both sides */
   doneWaiting:"Waiting for {name} to confirm it's done.",doneAsk:"{name} says the job is done.",confirmDone:"Yes, it's done",
+  doneAskSub:"Open RoadMate to confirm.",doneByOther:"{name} marked the job as done.",yourHelper:"Your helper",
   doneAsked:"Thanks. We've asked {name} to confirm.",
   /* ratings */
   rateTitle:"How was {name}?",rateSub:"Your rating helps keep RoadMate safe.",rateWhatGood:"What went well?",rateWhatBad:"What went wrong?",
