@@ -409,7 +409,7 @@ a.btn{text-decoration:none}
 .stars button{width:48px;height:48px;color:var(--card-3);display:grid;place-items:center;transition:transform .12s}
 html:not(.light) .stars button{color:#2a3446}
 .stars button svg{width:38px;height:38px}
-.stars button.on{color:var(--amber)}
+.stars button.on,html:not(.light) .stars button.on{color:var(--amber)}
 .stars button:active{transform:scale(.9)}
 .stars-inline{display:inline-flex;align-items:center;gap:3px;color:var(--amber-text);font-weight:600}
 .stars-inline svg{width:13px;height:13px}
