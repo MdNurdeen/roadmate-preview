@@ -53,3 +53,4 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
    - Every nearby request shows in Offers at once. For its first minute, the pop-up and sound go to helpers who offer that kind of help (gear no longer counts), and to everyone if no other helper is nearby.
    - The Available switch has no hour choices: it stays on until you turn it off. A line sweeps across the top of the card while you are looking for offers.
    - The Home Screen icon number now shows open offers while you are available, and clears otherwise.
+   - 2.0-s5.12: calls work again on iPhone. The loud alert mode blocked the microphone, so the app now switches audio back before a call, and iPhone shows its "Allow microphone" box.

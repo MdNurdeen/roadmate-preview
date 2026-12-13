@@ -144,7 +144,7 @@ window.STRINGS={en:{
   callNoRecord:"Calls go through RoadMate. Your number stays private, and calls are never recorded.",
   callNoAnswer:"No answer. Try chat, or call again in a moment.",callDeclined:"{name} declined the call.",
   callBusy:"{name} is on another call.",callEnded:"Call ended.",callFailed:"The call couldn't connect on this network. Try chat instead.",
-  callMic:"RoadMate needs your microphone for calls. Allow it in your browser settings, then try again.",
+  callMic:"RoadMate couldn't use your microphone. Tap Call again and choose Allow. If no box appears: iPhone Settings → Apps → Safari → Microphone → Ask.",
   callUnsupported:"Calls don't work in this browser. Use chat instead.",
   /* safety */
   safetyTitle:"Safety",safetyIntro:"If you're in danger, call 911 first. RoadMate is not an emergency service.",

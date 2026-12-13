@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.11";
+const APP_VERSION="2.0-s5.12";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -900,7 +900,8 @@ function alertWebAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window
       g.gain.exponentialRampToValueAtTime(0.0001,at+ALERT_LEN);o.connect(g).connect(audioCtx.destination);o.start(at);o.stop(at+ALERT_LEN+.02);});}catch(e){}}
 function alertTone(){try{navigator.vibrate&&navigator.vibrate([180,60,180,60,300]);}catch(e){}
   if(lsGet("sounds","1")!=="1")return;
-  try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback";}catch(e){}
+  /* "playback" makes the alert loud even on silent, but iPhone then blocks the microphone: never during a call */
+  try{if(navigator.audioSession&&!call&&!incoming&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback";}catch(e){}
   const el=alertAudio(),url=alertWav();
   if(el&&url){try{if(el.src!==url)el.src=url;el.muted=false;el.volume=1;el.currentTime=0;const pr=el.play();
       if(pr&&pr.catch)pr.catch(()=>alertWebAudio());return;}catch(e){}}
@@ -1318,9 +1319,10 @@ function makePc(callId,servers){const pc=new RTCPeerConnection({iceServers:serve
       setCallUi("in-call");}
     else if(st==="failed")failCall(t("callFailed"));};
   return pc;}
-async function getMic(){try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+async function getMic(){try{if(navigator.audioSession)navigator.audioSession.type="play-and-record";}catch(e){}   /* undo the alert's "playback" mode, which blocks the mic on iPhone */
+  try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch(e){if(e&&e.name==="NotAllowedError")throw e;return navigator.mediaDevices.getUserMedia({audio:true});}}
-async function startCall(){if(!match)return;if(call||incoming){setCallUi(call?call.state:"incoming");showSheet("sh-call");return;}
+async function startCall(){if(!match)return;stopAlert();if(call||incoming){setCallUi(call?call.state:"incoming");showSheet("sh-call");return;}
   if(!callSupported()){toast(t("callUnsupported"),"err");return;}
   let stream;try{stream=await getMic();}catch(e){toast(t("callMic"),"err");return;}
   const id=(crypto.randomUUID&&crypto.randomUUID())||String(Date.now());
@@ -1337,7 +1339,7 @@ function showIncoming(){if(!match)return;startRing(false);setCallUi("incoming");
   if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){try{new Notification(t("incomingCall",{name:match.name}),{icon:"icon-192.png",tag:"rm-call"});}catch(e){}}
   incoming.timeout=setTimeout(()=>{if(incoming){hideIncoming();}},35000);}
 function hideIncoming(){if(incoming)clearTimeout(incoming.timeout);incoming=null;stopRing();if(!call&&openSheet==="sh-call")hideSheet();}
-async function acceptCall(){if(!incoming)return;const inc=incoming;clearTimeout(inc.timeout);stopRing();
+async function acceptCall(){if(!incoming)return;stopAlert();const inc=incoming;clearTimeout(inc.timeout);stopRing();
   if(!callSupported()){sendSig("decline",{reason:"unsupported"},inc.id);hideIncoming();toast(t("callUnsupported"),"err");return;}
   let stream;try{stream=await getMic();}catch(e){sendSig("decline",{reason:"mic"},inc.id);hideIncoming();toast(t("callMic"),"err");return;}
   incoming=null;const pc=makePc(inc.id,await iceServers());stream.getTracks().forEach(tr=>pc.addTrack(tr,stream));
@@ -1350,7 +1352,7 @@ async function acceptCall(){if(!incoming)return;const inc=incoming;clearTimeout(
 function declineCall(){if(!incoming)return;sendSig("decline",null,incoming.id);hideIncoming();}
 function cleanupCall(){stopRing();if(!call)return;clearTimeout(call.ringTo);clearTimeout(call.connTo);clearInterval(call.tick);
   try{call.stream.getTracks().forEach(tr=>tr.stop());}catch(e){}try{call.pc.close();}catch(e){}
-  call=null;const a=$("#call-audio");if(a)a.srcObject=null;}
+  call=null;const a=$("#call-audio");if(a)a.srcObject=null;try{if(navigator.audioSession)navigator.audioSession.type="auto";}catch(e){}}
 function endCall(silent){if(!call)return;sendSig("end",null,call.id);cleanupCall();if(openSheet==="sh-call")hideSheet();if(!silent)toast(t("callEnded"));}
 function failCall(msg){cleanupCall();if(openSheet==="sh-call")hideSheet();toast(msg,"err");}
 function toggleMute(){if(!call)return;call.muted=!call.muted;call.stream.getAudioTracks().forEach(tr=>tr.enabled=!call.muted);setCallUi(call.state);}
