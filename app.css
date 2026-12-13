@@ -716,3 +716,6 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 #sh-incoming.multi .inc-ago2{display:inline}
 /* s5.23: "Use the app" sits on its own row above the photo, not on top of it */
 .call-sheet .call-min{position:static;align-self:flex-start;margin:0 0 10px}
+/* s5.24: on phones the call card is swiped down (handle) instead of a button */
+.call-sheet .call-grab{margin:0 auto 6px;align-self:center}
+@media (max-width:759px){.call-sheet .call-min{display:none}}

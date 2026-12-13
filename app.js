@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.23";
+const APP_VERSION="2.0-s5.24";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -1531,7 +1531,7 @@ function toggleMute(){if(!call)return;call.muted=!call.muted;call.stream.getAudi
 function setCallUi(st){if(!match)return;const name=match.name;
   $("#call-avatar").innerHTML=avatarHtml(match.person);$("#call-name").textContent=name;
   $("#call-state").textContent=st==="incoming"?t("incomingCall",{name}):st==="calling"?t("ringing"):st==="connecting"?t("connecting"):t("inCall",{name});
-  $("#call-timer").classList.toggle("hidden",st!=="in-call");$("#call-min").classList.toggle("hidden",st==="incoming");
+  $("#call-timer").classList.toggle("hidden",st!=="in-call");$("#call-min").classList.toggle("hidden",st==="incoming");$("#call-grab").classList.toggle("hidden",st==="incoming");
   $("#call-actions").innerHTML=st==="incoming"
     ?`<button class="round red" id="cl-decline" aria-label="${esc(t("declineCall"))}">${IC.phoneDown}</button><button class="round green" id="cl-accept" aria-label="${esc(t("acceptCall"))}">${IC.phone}</button>`
     :`<button class="round ghost${call&&call.muted?" on":""}" id="cl-mute" aria-label="${esc(call&&call.muted?t("unmute"):t("mute"))}">${IC.mic}</button><button class="round red" id="cl-end" aria-label="${esc(t("endCall"))}">${IC.phoneDown}</button>`;
@@ -1824,6 +1824,14 @@ function wire(){
   const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
   $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
   $("#btn-offers").onclick=()=>{renderReqs();showSheet("sh-offers");};
+  /* swipe the call card down to keep talking and use the app (same as "Use the app") */
+  (()=>{const d=$("#sh-call");let y0=null,dy=0;
+    d.addEventListener("touchstart",e=>{if(!call||openSheet!=="sh-call"||e.touches.length!==1||e.target.closest("button")||d.scrollTop>0){y0=null;return;}
+      y0=e.touches[0].clientY;dy=0;d.style.transition="none";},{passive:true});
+    d.addEventListener("touchmove",e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform=dy?`translateY(${dy}px)`:"";},{passive:true});
+    const end=()=>{if(y0==null)return;y0=null;d.style.transition="";
+      if(dy>80){d.style.transform="";minimizeCall();}else d.style.transform="";dy=0;};
+    d.addEventListener("touchend",end,{passive:true});d.addEventListener("touchcancel",end,{passive:true});})();
   /* swipe the Offers drawer back to the left to close it */
   (()=>{let x0=null;const d=$("#sh-offers");d.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
     d.addEventListener("touchend",e=>{if(x0!=null&&e.changedTouches[0].clientX-x0<-60)hideSheet();x0=null;},{passive:true});})();
