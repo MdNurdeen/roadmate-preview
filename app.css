@@ -653,3 +653,10 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 
 /* a new-request card is up: slide the home card out of the way so they don't stack */
 @media (max-width:759px){body.inc-open #panel{transform:translateY(110%)!important;transition:transform .25s ease}}
+
+/* available to help: a soft line sweeps across the top of the card ("looking for offers") */
+.panel.scanning::before{content:"";position:absolute;top:0;left:22px;right:22px;height:4px;border-radius:0 0 4px 4px;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,var(--amber) 45%,var(--amber) 55%,transparent 100%) no-repeat;
+  background-size:34% 100%;animation:rm-scan 1.4s ease-in-out infinite alternate}
+@keyframes rm-scan{from{background-position:-40% 0}to{background-position:140% 0}}
+@media (prefers-reduced-motion:reduce){.panel.scanning::before{animation:none;background-size:100% 100%;opacity:.5}}

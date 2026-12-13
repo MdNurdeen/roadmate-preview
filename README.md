@@ -49,3 +49,7 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
    - The offer screen and the new-request card draw a dashed line from you to the requester's area, and fit you both on the map.
    - "It's done" is a big green button. When one person taps it, the other gets a ring, a message, and the card opens at the "Yes, it's done" question (or a phone notification if the app is in the background).
    - 2.0-s5.9: the home card slides away while a new-request card is up, so the two no longer stack.
+9. Helper fixes (2.0-s5.11)
+   - Every nearby request shows in Offers at once. For its first minute, the pop-up and sound go to helpers who offer that kind of help (gear no longer counts), and to everyone if no other helper is nearby.
+   - The Available switch has no hour choices: it stays on until you turn it off. A line sweeps across the top of the card while you are looking for offers.
+   - The Home Screen icon number now shows open offers while you are available, and clears otherwise.

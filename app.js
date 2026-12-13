@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.10";
+const APP_VERSION="2.0-s5.11";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -455,7 +455,7 @@ function initSheet(){const p=$("#panel"),g=$("#grab");
 function renderHome(){if(!profile)return;const h=new Date().getHours();
   $("#home-eyebrow").textContent=(h<12?t("goodMorning"):h<18?t("goodAfternoon"):t("goodEvening")).toUpperCase();
   const hm=isHelper()&&helperState.on&&!active&&!job;
-  $("#v-home").classList.toggle("helper-mode",hm);
+  $("#v-home").classList.toggle("helper-mode",hm);$("#panel").classList.toggle("scanning",hm);
   if(hm)$("#home-eyebrow").textContent=t("helperHomeEyebrow");
   $("#home-title").textContent=t(hm?"helperHomeTitle":"homeTitle",{name:profile.first_name||""});
   const av=$("#availability"),txt=$("#availability-txt");
@@ -673,8 +673,8 @@ async function renderHistory(){const list=$("#history-list");list.innerHTML=`<di
 const GEAR=["cables","jumppack","jack","compressor","fuelcan","strap","lockout"];
 /* gear a help type needs: any one of the list is enough */
 const GEAR_NEEDS={battery:["cables","jumppack"],tire:["jack"],fuel:["fuelcan"],lockout:["lockout"],tow:["strap"]};
-const GEAR_FIRST_MS=60000;     /* requests go to helpers with the right gear first */
-let helperState={on:false,until:null,forever:false},availBusy=false,durPick=lsGet("dur","4");
+const GEAR_FIRST_MS=60000;     /* for a minute, the alert goes only to helpers who offer that kind of help */
+let helperState={on:false,until:null,forever:false},availBusy=false,durPick="0";
 let openReqs=[],seenReqs=new Set(),selReq=null,reqMarkers=[],counterRow=null,counterPoll=null,sqlV2=null;
 let job=null,jobPerson=null,jobRoute=null,jobRouteAt=0,reqCounters=[];
 
@@ -734,17 +734,11 @@ async function loadShift(){if(!isHelper())return;
       helperState={on:true,until:data.expires_at,forever:lsGet("forever:"+user.id)==="1"};startHelperLoops();}
   }catch(e){}
   renderHome();}
-let availPicking=false,availPickT=null;
 function renderAvail(){const card=$("#avail-card");const on=helperState.on;
   card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
   $("#avail-switch").checked=on;
   $("#avail-sub").textContent=on?(helperState.forever?t("availOnUntil"):t("availOn",{t:new Date(helperState.until).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})):t("availOff");
-  /* switching on starts it right away (last duration you used); the hour choices then show for a few seconds so you can change it */
-  if(!on)availPicking=false;
-  const dur=$("#avail-dur");dur.classList.toggle("hidden",!(on&&availPicking));card.classList.toggle("picking",on&&availPicking);
-  dur.innerHTML=[["1","dur1"],["4","dur4"],["8","dur8"],["0","durOff"]].map(([v,k])=>`<button class="chip${v===durPick?" on":""}" data-d="${v}">${esc(t(k))}</button>`).join("");
-  $$("#avail-dur .chip").forEach(b=>b.onclick=()=>{if(b.dataset.d===durPick){availPicking=false;renderAvail();updateLocateFab();return;}
-    durPick=b.dataset.d;lsSet("dur",durPick);setAvailable(true);});
+  $("#avail-dur").classList.add("hidden");card.classList.remove("picking");
   $("#tile-helper").querySelector(".v").textContent=isHelper()?t("tileHelperOn"):t("tileHelperV");}
 async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
   try{
@@ -806,16 +800,20 @@ async function pollRequests(){if(!helperState.on||job||active)return;
       return {...r,_type:ht,_km:km,_miss:miss,_age:age};})
       .filter(r=>r._km<=25)
       /* gear first: for the first minute only helpers with the right gear (and who offer that help) see it */
-      .filter(r=>r._age>=GEAR_FIRST_MS||(!r._miss.length&&(r._type.id==="other"||types.includes(r._type.id))));
+      /* every nearby request is listed in Offers at once; the pop-up and sound go first (for a minute)
+         to helpers who offer that kind of help, then to everyone */
+      .map(r=>({...r,_early:r._age<GEAR_FIRST_MS&&helperCount>0&&!(r._type.id==="other"||types.includes(r._type.id))}));   /* no other helper nearby: no point waiting */   /* your help types decide; missing gear is only a note */
     rows.sort((a,b)=>(free&&Number(a.offer_amount)<=0?-1:0)-(free&&Number(b.offer_amount)<=0?-1:0)||a._km-b._km);
     const fresh=rows.filter(r=>!seenReqs.has(r.id));
-    if(fresh.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-      try{new Notification(fresh[0]._type.db+" · "+money(fresh[0].offer_amount),{body:t("reqKm",{km:fresh[0]._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+fresh[0].id});}catch(e){}}
+    const freshNow=fresh.filter(r=>!r._early);
+    if(freshNow.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+      try{const f=freshNow[0];new Notification(f._type.db+" · "+money(f.offer_amount),{body:t("reqKm",{km:f._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+f.id});}catch(e){}}
     rows.forEach(r=>r._new=!seenReqs.has(r.id)&&seenReqs.size>0);
     openReqs=rows;rows.forEach(r=>seenReqs.add(r.id));
     if(seenReqs.size===0)seenReqs.add("_init");
     drawReqMarkers();renderReqs();
-    const ring=fresh.filter(r=>!skippedReqs.has(r.id)&&(seenInit||r._age<15*60000));
+    const ring=rows.filter(r=>!r._early&&!alertedReqs.has(r.id)&&!skippedReqs.has(r.id)&&(seenInit||r._age<15*60000)&&(fresh.includes(r)||earlyReqs.has(r.id)));
+    rows.forEach(r=>{if(r._early)earlyReqs.add(r.id);});ring.forEach(r=>alertedReqs.add(r.id));
     if(ring.length&&!showIncoming2(ring[0]))playAlert(false);
     if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
     seenInit=true;
@@ -835,7 +833,7 @@ async function checkLateAccepts(){if(job||active||!helperState.on)return;
     playAlert(()=>view==="offer"&&counterRow&&counterRow.status==="accepted");}catch(e){}}
 const lateTried=new Set();
 /* ---------- a new request pops up as a card (with sound), not only in the list ---------- */
-let incReq=null,seenInit=false;const skippedReqs=new Set();
+let incReq=null,seenInit=false;const alertedReqs=new Set(),earlyReqs=new Set();const skippedReqs=new Set();
 function showIncoming2(r){if(job||active||!helperState.on)return false;
   if(openSheet&&openSheet!=="sh-incoming")return false;        /* don't cover a sheet you're using; it's still in the list */
   if(!["home","history","helper"].includes(view))return false;
@@ -914,7 +912,14 @@ function playAlert(keep){stopAlert();alertStart=Date.now();alertTone();
     if(Date.now()-alertStart>(up?120000:6000)){stopAlert();return;}alertTone();},1800);}
 function stopAlert(){clearInterval(alertTimer);alertTimer=null;}
 /* offers live behind the Offers button at the top (not on the home card) */
-function renderReqs(){const show=isHelper()&&helperState.on&&!active&&!job;
+/* the number on the Home Screen icon: open offers while you're available, otherwise nothing.
+   (A notification can leave a number there; the app clears it whenever it opens.) */
+function updateBadge(){try{const n=(helperState.on&&!active&&!job)?openReqs.length:0;
+  if(n>0&&navigator.setAppBadge)navigator.setAppBadge(n).catch(()=>{});
+  else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
+  else if(navigator.setAppBadge)navigator.setAppBadge(0).catch(()=>{});}catch(e){}}
+updateBadge();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updateBadge();});
+function renderReqs(){const show=isHelper()&&helperState.on&&!active&&!job;updateBadge();
   $("#reqs").classList.add("hidden");
   $("#btn-offers").classList.toggle("hidden",!show);$("#topbar").classList.toggle("offers-on",show);
   $("#offers-count").textContent=openReqs.length?String(openReqs.length):"";$("#offers-count").classList.toggle("hidden",!openReqs.length);
@@ -1626,7 +1631,6 @@ function wire(){
   $("#btn-send").onclick=sendRequest;
   $("#btn-hp-save").onclick=saveHelper;
   $("#avail-switch").onchange=e=>{
-    if(e.target.checked){availPicking=true;clearTimeout(availPickT);availPickT=setTimeout(()=>{availPicking=false;renderAvail();updateLocateFab();},12000);}
     setAvailable(e.target.checked);};
   $("#ct-minus").onclick=()=>{ctVal=Math.max(5,(Number($("#ct-price").value)||ctVal)-5);$("#ct-price").value=ctVal;};
   $("#ct-plus").onclick=()=>{ctVal=Math.min(500,(Number($("#ct-price").value)||ctVal)+5);$("#ct-price").value=ctVal;};

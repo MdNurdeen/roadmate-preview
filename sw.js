@@ -4,7 +4,7 @@
 // The preview site and the live app share an origin, so each uses its
 // own cache prefix and never touches the other's caches.
 const PREFIX = self.registration.scope.includes("/roadmate-preview/") ? "rm2-preview-" : "rm2-";
-const CACHE = PREFIX + "s5.10";
+const CACHE = PREFIX + "s5.11";
 const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./strings.js", "./fonts/geist-latin.woff2",
   "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png",
   "./terms.html", "./privacy.html", "./legal.css"];
@@ -124,6 +124,7 @@ self.addEventListener("push", (e) => {
 });
 
 self.addEventListener("notificationclick", (e) => {
+  try { if (self.navigator && self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(() => {}); } catch (err) {}
   e.notification.close();
   // The service worker has no signed-in session, so it never accepts by
   // itself: it hands the action + request id to the app, which runs the
