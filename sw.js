@@ -1,0 +1,187 @@
+// RoadMate redesign service worker (r53).
+// Isolated cache series "roadmate-design-*" so the redesign can never
+// poison the live app's cache or update checks, and vice versa.
+// Shell files are network-first; live data always comes from network.
+// r53: the preview site shares the live app's origin, so it uses its
+// own cache names; neither can delete or poison the other's caches.
+const PREFIX = self.registration.scope.includes("/roadmate-preview/") ? "roadmate-preview-" : "roadmate-design-";
+const CACHE = PREFIX + "r53";
+const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png"];
+
+async function fetchNoStore(url) {
+  return fetch(url, { cache: "no-store", credentials: "same-origin" });
+}
+
+self.addEventListener("install", (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.allSettled(SHELL.map(async (path) => {
+      const url = new URL(path, self.registration.scope).href;
+      const response = await fetchNoStore(url);
+      if (response && response.ok) await cache.put(path, response.clone());
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== PREFIX + "declined")
+      .map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+  // Never cache API / realtime / map tiles / CDN scripts.
+  if (url.origin !== self.location.origin) return;
+
+  const isShell = e.request.mode === "navigate"
+    || url.pathname.endsWith("/")
+    || url.pathname.endsWith("/index.html")
+    || url.pathname.endsWith("/manifest.json")
+    || url.pathname.endsWith("/icon.svg")
+    || url.pathname.endsWith("/sw.js");
+
+  if (isShell) {
+    e.respondWith((async () => {
+      try {
+        const response = await fetchNoStore(e.request.url);
+        if (response && response.ok
+            && (e.request.mode === "navigate" || url.pathname.endsWith("/index.html") || url.pathname.endsWith("/"))) {
+          const cache = await caches.open(CACHE);
+          await cache.put("./index.html", response.clone());
+        }
+        return response;
+      } catch (_) {
+        const cached = await caches.match("./index.html", { ignoreSearch: true })
+          || await caches.match(e.request, { ignoreSearch: true });
+        if (cached) return cached;
+        throw _;
+      }
+    })());
+  }
+});
+
+// Push notifications (Phase 2 alert shifts). Payload carries help type,
+// offer and approximate distance only — never exact coordinates. The
+// redesign scope (/roadmate/) keeps its own subscription and ignored
+// cache, isolated from the live app.
+function safeNotificationUrl(raw) {
+  try {
+    const scope = new URL(self.registration.scope);
+    const url = new URL(String(raw || "./?view=offers"), scope);
+    if (url.origin !== scope.origin) return new URL("./?view=offers", scope).href;
+    if (!url.pathname.startsWith(scope.pathname)) return new URL("./?view=offers", scope).href;
+    return url.href;
+  } catch (_) {
+    return new URL("./?view=offers", self.registration.scope).href;
+  }
+}
+
+self.addEventListener("push", (e) => {
+  let data = { title: "RoadMate", body: "A driver near you needs help.", url: "./?view=offers" };
+  try {
+    const raw = e.data.json();
+    // Hybrid declarative payload: nested notification is the iOS
+    // rendering; classic fields alongside it are ours. Merge nested
+    // first so top-level requestId/kind/url win.
+    const nested = raw && raw.notification ? raw.notification : {};
+    data = { ...data, ...nested, ...raw };
+    if (nested.data) {
+      data.requestId = data.requestId || nested.data.requestId || null;
+      data.kind = data.kind || nested.data.kind || null;
+      if (!raw.url && nested.data.url) data.url = nested.data.url;
+    }
+    delete data.notification; delete data.web_push; delete data.mutable;
+  } catch (_) {}
+  data.title = String(data.title || "RoadMate").slice(0, 80);
+  data.body = String(data.body || "A driver near you needs help.").slice(0, 240);
+  data.url = safeNotificationUrl(data.url);
+  const pingClients = clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then((list) => list.forEach((c) => c.postMessage({
+      type: "push-offer", requestId: data.requestId || null, kind: data.kind || null
+    }))).catch(() => {});
+  e.waitUntil(Promise.all([pingClients, self.registration.showNotification(data.title, {
+    body: data.body,
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    tag: data.kind === "call" && data.requestId
+      ? "roadmate-call-" + data.requestId
+      : data.requestId ? "roadmate-request-" + data.requestId : "roadmate-alert",
+    renotify: true,
+    // Never silent, whatever the payload says: closed-app alerts must
+    // arrive with sound + vibration. On iOS the sound is Apple's
+    // default notification sound only (custom sounds need a native
+    // app); requireInteraction is honoured on Android/desktop and
+    // ignored by iOS.
+    silent: false,
+    requireInteraction: true,
+    vibrate: [250, 100, 250, 100, 400],
+    actions: data.kind === "call" ? [] : data.requestId ? [
+      { action: "accept", title: "Accept" },
+      { action: "ignore", title: "Ignore" }
+    ] : [],
+    data: { url: safeNotificationUrl(data.url), requestId: data.requestId || null, kind: data.kind || null }
+  })]));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  // The service worker has no signed-in session, so it never accepts by
+  // itself: it hands the action + request id to the app, which runs the
+  // secure accept_help_request RPC with the driver's auth.
+  const action = e.action === "accept" || e.action === "ignore" ? e.action : null;
+  const requestId = e.notification.data.requestId || null;
+  let path = e.notification.data.url || "./?view=offers";
+  if (action && requestId) {
+    path = "./?view=offers&action=" + action + "&request=" + encodeURIComponent(requestId);
+  } else if (requestId && e.notification.data.kind !== "call") {
+    path = "./?view=offers&request=" + encodeURIComponent(requestId);
+  }
+  const target = safeNotificationUrl(path);
+  if (action === "ignore") {
+    // One-tap silent ignore: do not open the app. Remember the ignored
+    // id on-device so it never re-pops; nothing is sent to the server.
+    e.waitUntil((async () => {
+      try {
+        const cache = await caches.open(PREFIX + "declined");
+        const prev = await cache.match("declined");
+        const list = prev ? await prev.json().catch(() => []) : [];
+        if (requestId && !list.includes(requestId)) list.push(requestId);
+        await cache.put("declined", new Response(JSON.stringify(list.slice(-200)),
+          { headers: { "Content-Type": "application/json" } }));
+      } catch (_) {}
+      const list = await clients.matchAll({ type: "window", includeUncontrolled: true });
+      list.forEach((c) => c.postMessage({ type: "notification-action", action, requestId }));
+    })());
+    return;
+  }
+  e.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url.startsWith(self.registration.scope) && "focus" in client) {
+          client.postMessage({ type: "notification-action", action, requestId });
+          return client.focus();
+        }
+      }
+      return clients.openWindow(target);
+    })
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (e) => {
+  e.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      list.forEach((client) => client.postMessage({ type: "push-resubscribe" }));
+    })
+  );
+});
