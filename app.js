@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.12";
+const APP_VERSION="2.0-s5.13";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -198,7 +198,7 @@ async function onForgot(){const email=$("#auth-email").value.trim();
   try{await ensureSupabase();const {error}=await withTimeout(sb.auth.resetPasswordForEmail(email,{redirectTo:redirectUrl()}),15000);
     if(error)throw error;setStatus("#auth-status",t("resetSent"),"ok");}catch(e){setStatus("#auth-status",authError(e),"err");}}
 async function onGoogle(){try{await ensureSupabase();
-  const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirectUrl()}});if(error)throw error;}
+  const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirectUrl(),queryParams:{prompt:"select_account"}}});if(error)throw error;}
   catch(e){setStatus("#auth-status",authError(e),"err");}}
 async function onResetSave(){const p=$("#reset-pass").value;if(p.length<8){setStatus("#reset-status",t("needPass"),"err");return;}
   const {error}=await sb.auth.updateUser({password:p});
