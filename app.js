@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.19";
+const APP_VERSION="2.0-s5.20";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -204,7 +204,7 @@ async function onResetSave(){const p=$("#reset-pass").value;if(p.length<8){setSt
   const {error}=await sb.auth.updateUser({password:p});
   if(error){setStatus("#reset-status",authError(error),"err");return;}
   toast(t("passwordSaved"));await afterSignIn();}
-async function signOut(){hideSheet();stopMatch();if(helperState.on)await stopAvailable(false);stopAll();job=null;try{await sb.auth.signOut();}catch(e){}
+async function signOut(){hideSheet();stopMatch();if(helperState.on)await stopAvailable(false,true);else if(user&&isHelper())await stopNotifyShift();stopAll();job=null;try{await sb.auth.signOut();}catch(e){}
   user=null;profile=null;active=null;showScreen("s-auth");}
 
 /* ---------- profile + onboarding ---------- */
@@ -476,7 +476,7 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   $("#btn-waitlist").textContent=onList?t("onWaitlist"):t("joinWaitlist");$("#btn-waitlist").disabled=onList;
   $("#tile-history-v").textContent=historyCount==null?"—":historyCount?t("requestsCount",{n:historyCount}):t("noneYet");
   $("#mi-history-v").textContent=historyCount?t("requestsCount",{n:historyCount}):"";
-  renderAvail();renderReqs();renderStanding();syncQuiet();
+  renderAvail();renderReqs();renderStanding();syncQuiet();keepNotify();
   updateLocateFab();}
 
 function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="type" data-type="${h.id}">
@@ -776,10 +776,36 @@ async function saveHelper(){
 async function loadShift(){if(!isHelper())return;
   try{const {data}=await sb.from("alert_shifts").select("active,expires_at").eq("driver_id",user.id).maybeSingle();
     if(data&&data.active&&data.expires_at&&new Date(data.expires_at)>new Date()){
-      helperState={on:true,until:data.expires_at,forever:lsGet("forever:"+user.id)==="1"};startHelperLoops();}
+      if(lsGet("availOn:"+user.id)!=="0"){helperState={on:true,until:data.expires_at,forever:lsGet("forever:"+user.id)==="1"};startHelperLoops();}
+      else if(notifyOn())notifyUntil=new Date(data.expires_at).getTime();
+      else stopNotifyShift();}
   }catch(e){}
   renderHome();}
+/* request alerts: a helper who isn't available can still get a push about nearby requests with the app
+   closed. This is the backend's alert shift (push only, not shown on the map); Available adds being live. */
+let notifyUntil=0,notifyRenewAt=0;
+function notifyOn(){return !!user&&lsGet("notify:"+user.id,"1")==="1";}
+async function startNotifyShift(fromUser){if(!user||!isHelper()||helperState.on||!notifyOn()||!myPos)return false;
+  /* never pop the permission question on its own: only when you tapped something */
+  if(!fromUser&&!("Notification" in window&&Notification.permission==="granted"))return false;
+  try{await ensurePush();}catch(e){return false;}
+  const a=approxLL(myPos);
+  try{const {data,error}=await sb.rpc("set_alert_shift",{p_active:true,p_lat:a[1],p_lng:a[0],p_radius_km:15,p_hours:12});if(error)return false;
+    const row=Array.isArray(data)?data[0]:data;notifyUntil=row&&row.expires_at?new Date(row.expires_at).getTime():Date.now()+12*3600e3;return true;}catch(e){return false;}}
+async function stopNotifyShift(){notifyUntil=0;try{await sb.rpc("set_alert_shift",{p_active:false});}catch(e){}}
+/* keep it going: renewed (12 hours, with your current area) whenever the app is open, at most once an hour */
+function keepNotify(){if(!quietMode()||!notifyOn()||!myPos)return;if(Date.now()-notifyRenewAt<3600e3)return;
+  notifyRenewAt=Date.now();startNotifyShift();}
+async function setNotify(on){const sw=$("#notify-switch");sw.disabled=true;
+  try{lsSet("notify:"+user.id,on?"1":"0");
+    if(on){if(!helperState.on){if(!myPos){toast(t("needLocForAvail"),"err");startLocation();lsSet("notify:"+user.id,"0");return;}
+        const ok=await startNotifyShift(true);if(!ok){lsSet("notify:"+user.id,"0");toast(t("notifyFailed"),"err");return;}notifyRenewAt=Date.now();}
+      toast(t("notifyStarted"));}
+    else{if(!helperState.on)await stopNotifyShift();toast(t("notifyStopped"));}}
+  finally{sw.disabled=false;renderAvail();}}
 function renderAvail(){const card=$("#avail-card");const on=helperState.on;
+  const nOn=notifyOn();$("#notify-row").classList.toggle("hidden",on);$("#notify-switch").checked=nOn;
+  $("#notify-sub").textContent=nOn?t("notifyOnSub"):t("notifyOffSub");
   card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
   $("#avail-switch").checked=on;
   $("#avail-sub").textContent=on?(helperState.forever?t("availOnUntil"):t("availOn",{t:new Date(helperState.until).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})):t("availOff");
@@ -794,14 +820,17 @@ async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-swi
       const {data,error}=await sb.rpc("set_alert_shift",{p_active:true,p_lat:a[1],p_lng:a[0],p_radius_km:15,p_hours:hours});
       if(error)throw error;const row=Array.isArray(data)?data[0]:data;
       helperState={on:true,until:row&&row.expires_at||new Date(Date.now()+hours*3600e3).toISOString(),forever};
-      lsSet("forever:"+user.id,forever?"1":"0");
+      lsSet("forever:"+user.id,forever?"1":"0");lsSet("availOn:"+user.id,"1");
       await pushPresence(true);startHelperLoops();toast(t("availStarted"));
       ensurePush().catch(()=>toast(t("pushFailed")));
     }else{await stopAvailable(false);toast(t("availStopped"));}
   }catch(e){toast(authError(e),"err");}
   finally{availBusy=false;$("#avail-switch").disabled=false;renderAvail();renderHome();}}
-async function stopAvailable(ended){helperState={on:false,until:null,forever:false};stopHelperLoops();
-  try{await sb.rpc("set_alert_shift",{p_active:false});}catch(e){}
+async function stopAvailable(ended,signingOut){helperState={on:false,until:null,forever:false};stopHelperLoops();
+  lsSet("availOn:"+user.id,"0");
+  /* request alerts stay on (push only), unless you turned them off or are signing out */
+  if(signingOut||!notifyOn()||!(await startNotifyShift(!ended))){try{await sb.rpc("set_alert_shift",{p_active:false});}catch(e){}}
+  else notifyRenewAt=Date.now();
   await pushPresence(false);openReqs=[];drawReqMarkers();renderReqs();
   if(ended)toast(t("availEnded"));}
 async function pushPresence(on){if(!myPos||!user)return;const a=approxLL(myPos);
@@ -1805,6 +1834,7 @@ function wire(){
   $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
   $("#btn-send").onclick=sendRequest;
   $("#btn-hp-save").onclick=saveHelper;
+  $("#notify-switch").onchange=e=>setNotify(e.target.checked);
   $("#avail-switch").onchange=e=>{
     setAvailable(e.target.checked);};
   $("#ct-minus").onclick=()=>{ctVal=Math.max(5,(Number($("#ct-price").value)||ctVal)-5);$("#ct-price").value=ctVal;};
