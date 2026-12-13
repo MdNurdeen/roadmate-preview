@@ -650,3 +650,6 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .btn.done-big{background:var(--green);color:#fff;font-size:17px;font-weight:700;min-height:58px;gap:10px;box-shadow:0 6px 18px rgba(20,147,90,.35);margin-bottom:10px;width:100%}
 .btn.done-big svg{width:22px;height:22px}
 #act-done:empty,#act-donebtn:empty{display:none}
+
+/* a new-request card is up: slide the home card out of the way so they don't stack */
+@media (max-width:759px){body.inc-open #panel{transform:translateY(110%)!important;transition:transform .25s ease}}

@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.8";
+const APP_VERSION="2.0-s5.9";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -112,7 +112,7 @@ function toast(msg,kind){const el=$("#toast");el.textContent=msg;el.classList.to
 let openSheet=null;
 function showSheet(id){if(openSheet&&openSheet!==id)hideSheet(true);
   openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");}
-function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;
+function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();document.body.classList.remove("inc-open");if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;
   if(!keepScrim)$("#scrim").classList.remove("on");}
 let confirmResolve=null;
 function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
@@ -848,7 +848,7 @@ function showIncoming2(r){if(job||active||!helperState.on)return false;
       <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
     ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
-  showSheet("sh-incoming");$("#scrim").classList.remove("on");   /* keep the map clear so you can see where it is */
+  showSheet("sh-incoming");$("#scrim").classList.remove("on");document.body.classList.add("inc-open");   /* the home card steps aside */   /* keep the map clear so you can see where it is */
   playAlert();drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);return true;}
 /* approximate area of the request: the server only shares a rounded location (about 1 km), so show a shaded circle */
 function circleCoords(c,km){const pts=[],n=48,dLat=km/111.32,dLng=km/(111.32*Math.cos(c[1]*Math.PI/180));

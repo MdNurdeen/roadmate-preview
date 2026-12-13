@@ -48,3 +48,4 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
 8. Line to the requester, louder "It's done" (2.0-s5.8)
    - The offer screen and the new-request card draw a dashed line from you to the requester's area, and fit you both on the map.
    - "It's done" is a big green button. When one person taps it, the other gets a ring, a message, and the card opens at the "Yes, it's done" question (or a phone notification if the app is in the background).
+   - 2.0-s5.9: the home card slides away while a new-request card is up, so the two no longer stack.
