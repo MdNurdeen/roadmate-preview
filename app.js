@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.17";
+const APP_VERSION="2.0-s5.18";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -653,7 +653,7 @@ function finishActive(byOther){if(!active)return;const id=active.id,other=active
   if(byOther&&!active.done_by_requester_at){alertTone();toast(t("doneByOther",{name:(person&&person.first_name)||t("yourHelper")}));}else toast(t("resolved"));stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
 
 /* ---------- history ---------- */
-let histRows=[];
+let histRows=[];const RATE_EDIT_MS=3*24*3600e3;   /* a rating can be changed for 3 days after the help (supabase-v3-ratings.sql) */
 /* a short reference anyone can quote: RM- and the first 8 characters of the request id */
 function refId(id){return "RM-"+String(id||"").replace(/-/g,"").slice(0,8).toUpperCase();}
 function whenTxt(ts){if(!ts)return "";const d=new Date(ts);return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+", "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});}
@@ -681,7 +681,20 @@ async function openHistDetail(id){const r=histRows.find(x=>x.id===id);if(!r)retu
     $("#hd-copy").onclick=async()=>{try{await navigator.clipboard.writeText(refId(r.id));toast(t("hdCopied"));}catch(e){toast(refId(r.id));}};
     if($("#hd-report"))$("#hd-report").onclick=()=>openReport(other,(person&&person.first_name)||"",r.id);};
   draw(null);showSheet("sh-histdetail");
-  if(other){try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",other).maybeSingle();if(openSheet==="sh-histdetail")draw(data||{first_name:"Someone"});}catch(e){}}}
+  if(other){let person=null,mine=null;
+    const [pr,rd]=await Promise.all([sb.from("profiles").select(PUB_COLS).eq("id",other).maybeSingle().then(x=>x,()=>({})),
+      r.status==="resolved"?sb.from("rating_details").select("*").eq("request_id",r.id).eq("rater_id",user.id).maybeSingle().then(x=>x,()=>({})):Promise.resolve({})]);
+    person=(pr&&pr.data)||{first_name:"Someone"};mine=(rd&&rd.data)||null;
+    if(openSheet!=="sh-histdetail")return;draw(person);
+    if(r.status!=="resolved")return;
+    const ended=new Date(r.closed_at||r.done_by_helper_at||r.done_by_requester_at||r.accepted_at||r.created_at).getTime(),until=ended+RATE_EDIT_MS,canEdit=Date.now()<until;
+    const name=person.first_name||"";const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
+    let h="";
+    if(mine)h=`<div class="hd-rate"><div><span class="tiny faint" style="display:block">${esc(t("hdYourRating"))}</span><span class="st">${stars(Number(mine.stars)||0)}</span></div>${canEdit?`<button class="btn ghost slim" id="hd-rate">${esc(t("hdChangeRating"))}</button>`:""}</div>
+      ${canEdit?`<p class="tiny faint" style="margin:0 2px 8px">${esc(t("hdChangeUntil",{d:whenTxt(until)}))}</p>`:""}`;
+    else if(canEdit)h=`<div class="hd-rate"><span class="small">${esc(t("hdNotRated",{name}))}</span><button class="btn slim" id="hd-rate">${esc(t("hdRateNow",{name}))}</button></div>`;
+    if(h){$("#hd-body .menu-list").insertAdjacentHTML("afterend",h);
+      if($("#hd-rate"))$("#hd-rate").onclick=()=>openRating(r.id,other,person,iHelped?"helper":"requester",{edit:mine,fromHistory:true});}}}
 async function loadHistoryCount(){try{const {count}=await sb.from("help_requests").select("id",{count:"exact",head:true})
     .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);historyCount=count||0;renderHome();}catch(e){}}
 async function renderHistory(){const list=$("#history-list");list.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
@@ -823,6 +836,7 @@ async function ensurePush(){if(!("serviceWorker" in navigator)||!("PushManager" 
 
 /* ---------- requests near the helper ---------- */
 /* a helper who is not available still sees nearby requests in Offers, quietly: no pop-up, no sound */
+let quietSeen=new Set(),quietInit=false;
 function quietMode(){return !!user&&isHelper()&&!helperState.on&&!active&&!job;}
 function syncQuiet(){if(quietMode()){if(!timers.quiet){timers.quiet=setInterval(pollRequests,20000);pollRequests();}}
   else if(timers.quiet){clearInterval(timers.quiet);delete timers.quiet;}}
@@ -840,6 +854,12 @@ async function pollRequests(){if(!(helperState.on||quietMode())||job||active)ret
          to helpers who offer that kind of help, then to everyone */
       .map(r=>({...r,_early:r._age<GEAR_FIRST_MS&&helperCount>0&&!(r._type.id==="other"||types.includes(r._type.id))}));   /* no other helper nearby: no point waiting */   /* your help types decide; missing gear is only a note */
     rows.sort((a,b)=>(free&&Number(a.offer_amount)<=0?-1:0)-(free&&Number(b.offer_amount)<=0?-1:0)||a._km-b._km);
+    if(quiet){   /* quiet: its own "seen" list, so turning Available on still alerts as usual */
+      const nw=rows.filter(r=>!quietSeen.has(r.id));
+      if(quietInit&&nw.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+        try{const f=nw[0];new Notification(f._type.db+" · "+money(f.offer_amount),{body:t("reqKm",{km:f._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+f.id,silent:true});}catch(e){}}
+      rows.forEach(r=>{r._new=quietInit&&!quietSeen.has(r.id);quietSeen.add(r.id);});quietInit=true;
+      openReqs=rows;renderReqs();return;}
     const fresh=rows.filter(r=>!seenReqs.has(r.id));
     const freshNow=fresh.filter(r=>!r._early);
     if(freshNow.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
@@ -882,6 +902,7 @@ function showIncoming2(r){if(job||active||!helperState.on)return false;
       <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
     ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
+  $("#inc-counter").classList.toggle("hidden",sqlV2===false);$(".inc-row").classList.toggle("one",sqlV2===false);
   showSheet("sh-incoming");$("#scrim").classList.remove("on");document.body.classList.add("inc-open");   /* the home card steps aside */   /* keep the map clear so you can see where it is */
   playAlert();drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);return true;}
 /* approximate area of the request: the server only shares a rounded location (about 1 km), so show a shaded circle */
@@ -1582,16 +1603,26 @@ function doneBoxHtml(req,role,name){if(!req||req.status!=="accepted")return "";
 
 /* ---------- ratings ---------- */
 let rateFor=null,rateStars=0;
-function openRating(requestId,other,person,role){if(!requestId||!other)return;
-  if(lsGet("rated:"+requestId)==="1")return;
-  rateFor={id:requestId,other,person:person||{first_name:""},role};rateStars=0;
+function openRating(requestId,other,person,role,opts){if(!requestId||!other)return;opts=opts||{};
+  if(!opts.fromHistory&&lsGet("rated:"+requestId)==="1")return;
+  rateFor={id:requestId,other,person:person||{first_name:""},role,edit:opts.edit||null,fromHistory:!!opts.fromHistory};rateStars=0;rtSafetyFor=0;
+  $("#rt-block").checked=false;$("#rt-report").checked=false;$("#rt-safety").classList.add("hidden");
   const name=rateFor.person.first_name||"";
-  $("#rt-avatar").innerHTML=avatarHtml(rateFor.person);$("#rt-title").textContent=t("rateTitle",{name});
+  $("#rt-avatar").innerHTML=avatarHtml(rateFor.person);$("#rt-title").textContent=rateFor.edit?t("rateChangeTitle",{name}):t("rateTitle",{name});
+  $("#rt-send-t").textContent=rateFor.edit?t("rateSave"):t("rateSend");$("#rt-skip-t").textContent=rateFor.fromHistory?t("rateCancel"):t("rateSkip");
   $("#rt-stars").innerHTML=[1,2,3,4,5].map(n=>`<button data-s="${n}" aria-label="${n} stars">${IC.star}</button>`).join("");
   $$("#rt-stars button").forEach(b=>b.onclick=()=>{rateStars=Number(b.dataset.s);renderRateMore();});
   $("#rt-note").value="";$("#rt-note").placeholder=t("rateNotePh",{name});$("#rt-note-hint").textContent=t("rateNoteHint",{name});
-  $("#rt-more").classList.add("hidden");$("#btn-rt-send").disabled=true;showSheet("sh-rate");}
+  $("#rt-more").classList.add("hidden");$("#btn-rt-send").disabled=true;showSheet("sh-rate");
+  if(rateFor.edit){const e=rateFor.edit;rateStars=Number(e.stars)||0;if(rateStars){renderRateMore();
+    const want=rateStars>=4?(e.compliments||[]):(e.reason?[e.reason]:[]);$$("#rt-chips .chip").forEach(b=>b.classList.toggle("on",want.includes(b.dataset.c)));
+    $("#rt-note").value=e.note||"";}}}
+let rtSafetyFor=0;
 function renderRateMore(){$$("#rt-stars button").forEach(b=>b.classList.toggle("on",Number(b.dataset.s)<=rateStars));
+  /* a low rating: offer to block (ticked for 1 star) and to report */
+  const low=rateStars>0&&rateStars<=3,nm=(rateFor&&rateFor.person.first_name)||"";$("#rt-safety").classList.toggle("hidden",!low);
+  $("#rt-block-t").textContent=t("rtBlock",{name:nm});$("#rt-report-t").textContent=t("rtReport",{name:nm});
+  if(rtSafetyFor!==rateStars){rtSafetyFor=rateStars;$("#rt-block").checked=rateStars===1;if(!low)$("#rt-report").checked=false;}
   const good=rateStars>=4;$("#rt-more").classList.remove("hidden");$("#btn-rt-send").disabled=false;
   $("#rt-chips-label").textContent=good?t("rateWhatGood"):t("rateWhatBad");
   /* rateFor.role is MY role: a requester rates the helper, a helper rates the requester */
@@ -1603,12 +1634,20 @@ async function sendRating(){if(!rateFor||!rateStars)return;const good=rateStars>
   const picked=$$("#rt-chips .chip.on").map(b=>b.dataset.c);
   if(!good&&!picked.length){toast(t("rateNeedReason"),"err");return;}
   const btn=$("#btn-rt-send");btn.disabled=true;const id=rateFor.id;
+  const back=rateFor.fromHistory,low=rateStars<=3,doBlock=low&&$("#rt-block").checked,doReport=low&&$("#rt-report").checked,who=rateFor.other,whoName=rateFor.person.first_name||"";
+  const after=async()=>{if(doBlock){const {error}=await sb.rpc("block_driver",{p_blocked:who}).then(x=>x,e=>({error:e}));
+      if(!error)toast(t("blocked",{name:whoName}));}
+    if(doReport){openReport(who,whoName,id);return true;}return false;};
+  if(rateFor.edit){try{const {error}=await sb.rpc("change_rating",{p_request:id,p_stars:rateStars,p_compliments:good?picked:[],p_reason:good?null:picked[0],p_note:$("#rt-note").value.trim()||null});
+      if(error){toast(isMissingFn(error)?t("rateChangeOff"):(error.message||t("tryAgain")),"err");return;}
+      rateFor=null;hideSheet();toast(t("rateChanged"));if(!(await after())&&back)openHistDetail(id);}
+    catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}return;}
   try{const r1=await sb.rpc("submit_rating",{p_request:id,p_stars:rateStars});
     const r2=await sb.rpc("save_rating_details",{p_request:id,p_stars:rateStars,p_compliments:good?picked:[],p_reason:good?null:picked[0],p_note:$("#rt-note").value.trim()||null});
     if(r1.error&&(r2.error||!r2.data))throw r1.error;
-    lsSet("rated:"+id,"1");rateFor=null;hideSheet();toast(t("rateThanks"));}
+    lsSet("rated:"+id,"1");rateFor=null;hideSheet();toast(t("rateThanks"));if(!(await after())&&back)openHistDetail(id);}
   catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
-function skipRating(){if(rateFor){lsSet("rated:"+rateFor.id,"1");sb.rpc("dismiss_rating",{p_request:rateFor.id}).then(()=>{},()=>{});}rateFor=null;hideSheet();}
+function skipRating(){if(rateFor&&rateFor.fromHistory){const id=rateFor.id;rateFor=null;hideSheet();openHistDetail(id);return;}if(rateFor){lsSet("rated:"+rateFor.id,"1");sb.rpc("dismiss_rating",{p_request:rateFor.id}).then(()=>{},()=>{});}rateFor=null;hideSheet();}
 async function checkPendingRating(){if(active||job)return;
   try{const {data,error}=await sb.rpc("pending_rating");if(error)return;const row=Array.isArray(data)?data[0]:data;
     if(!row||!row.request_id||lsGet("rated:"+row.request_id)==="1")return;
@@ -1740,6 +1779,8 @@ function wire(){
     d.addEventListener("touchend",e=>{if(x0!=null&&e.changedTouches[0].clientX-x0<-60)hideSheet();x0=null;},{passive:true});})();
   $("#inc-later").onclick=()=>{if(incReq)skippedReqs.add(incReq.id);hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
   $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(id)openOffer(id);};
+  $("#inc-counter").onclick=async()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(!id)return;
+    await openOffer(id);if(view==="offer"&&selReq&&selReq.id===id&&!counterRow&&sqlV2!==false)openCounter();};
   $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;const b=$("#inc-accept");b.disabled=true;
     selReq=r;hideSheet();incReq=null;try{await acceptRequest(r.id);}finally{b.disabled=false;}};
   $("#chat-price-btn").onclick=openPriceEdit;$("#pc-cancel").onclick=closePriceEdit;$("#pc-send").onclick=sendPriceReq;

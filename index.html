@@ -338,7 +338,7 @@
   <div class="sheet-head"><span class="inc-live"><i></i><span data-t="incEyebrow"></span><span class="ago" id="inc-ago"></span></span><div style="flex:1"></div><button class="close" id="inc-later" aria-label="Not now" data-ic="x"></button></div>
   <div id="inc-body"></div>
   <button class="btn inc-accept" id="inc-accept"></button>
-  <button class="inc-link" id="inc-view"><span data-t="incDetails2"></span></button>
+  <div class="inc-row"><button class="btn ghost" id="inc-counter"><span data-t="incCounter"></span></button><button class="btn ghost" id="inc-view"><span data-t="incDetails"></span></button></div>
 </aside>
 
 <aside class="sheet" id="sh-nav" aria-label="Navigate">
@@ -412,9 +412,13 @@
     <div class="field"><label id="rt-chips-label"></label><div class="chips" id="rt-chips"></div></div>
     <textarea class="input" id="rt-note" maxlength="300"></textarea>
     <span class="tiny faint" id="rt-note-hint"></span>
+    <div class="rt-safety hidden" id="rt-safety">
+      <label class="check"><input type="checkbox" id="rt-block"><span id="rt-block-t"></span></label>
+      <label class="check"><input type="checkbox" id="rt-report"><span id="rt-report-t"></span></label>
+    </div>
   </div>
-  <button class="btn" id="btn-rt-send" disabled><span data-t="rateSend"></span></button>
-  <button class="btn ghost" id="btn-rt-skip"><span data-t="rateSkip"></span></button>
+  <button class="btn" id="btn-rt-send" disabled><span id="rt-send-t" data-t="rateSend"></span></button>
+  <button class="btn ghost" id="btn-rt-skip"><span id="rt-skip-t" data-t="rateSkip"></span></button>
 </aside>
 
 <aside class="sheet" id="sh-trusted" aria-label="Trusted contact">
