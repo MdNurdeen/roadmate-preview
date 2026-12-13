@@ -238,7 +238,7 @@ html.light .step{background:var(--card)}
 .toggle input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:13px;background:var(--card-3);position:relative;margin:0;cursor:pointer;transition:background .15s;flex:none}
 html.light .toggle input{background:#d5dae3}
 .toggle input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.toggle input:checked{background:var(--green)}
+.toggle input:checked,html.light .toggle input:checked{background:var(--green)}
 .toggle input:checked::after{transform:translateX(18px)}
 .note-pay{display:flex;gap:10px;font-size:12.5px;color:var(--text-3);line-height:1.45}
 .note-pay svg{width:16px;height:16px;flex:none;margin-top:1px}
@@ -329,3 +329,41 @@ html.light .toggle input{background:#d5dae3}
 .boot.out{opacity:0;pointer-events:none}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- stage 2: helper ---------- */
+.avail-card{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--r-md);background:var(--card-2);border:1px solid var(--line)}
+.avail-card.on{border-color:var(--green);background:var(--green-soft)}
+.avail-row{display:flex;align-items:center;gap:12px}
+.avail-row .t{flex:1;min-width:0}
+.avail-row .t b{display:block;font-weight:560;font-size:15px}
+.avail-row .t span{display:block;font-size:13px;color:var(--text-2)}
+.chips.dur .chip{flex:1;text-align:center;padding:8px 6px;font-size:13px}
+.reqs{display:flex;flex-direction:column;gap:8px}
+.reqs-head{display:flex;justify-content:space-between;align-items:center}
+.req{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r-md);background:var(--card-2);border:1px solid var(--line);text-align:left;width:100%}
+.req.new{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-soft)}
+.req .ic{width:38px;height:38px;border-radius:11px;background:var(--amber-soft);color:var(--amber-text);display:grid;place-items:center;flex:none}
+.req .ic svg{width:20px;height:20px}
+.req .t{flex:1;min-width:0}
+.req .t b{display:block;font-weight:560;font-size:14.5px}
+.req .t span{display:block;font-size:12.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.req .p{text-align:right;font-weight:600;font-size:15px}
+.req .p small{display:block;font-weight:500;font-size:11.5px;color:var(--text-3)}
+.pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600;background:var(--card-3);color:var(--text-2);margin-left:6px;vertical-align:1px}
+.pill.green{background:var(--green-soft);color:var(--green)}
+.pill.amber{background:var(--amber-soft);color:var(--amber-text)}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.warn{display:flex;gap:11px;padding:12px 14px;border-radius:var(--r-md);background:var(--amber-soft);font-size:13.5px;line-height:1.45}
+.warn svg{width:18px;height:18px;flex:none;color:var(--amber-text);margin-top:1px}
+.warn b{display:block;font-weight:600;margin-bottom:2px}
+.warn.red{background:var(--red-soft)}
+.stack-s{display:flex;flex-direction:column;gap:10px}
+.mk-req{width:38px;height:38px;border-radius:50%;background:var(--amber);display:grid;place-items:center;box-shadow:0 0 0 6px var(--amber-soft),var(--sh-2);cursor:pointer}
+.mk-req svg{width:19px;height:19px;color:var(--on-amber)}
+.toggle.big input{width:50px;height:30px;border-radius:15px}
+.toggle.big input::after{width:24px;height:24px}
+.toggle.big input:checked::after{transform:translateX(20px)}
+.counter-card{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--r-md);border:1px solid var(--amber);background:var(--amber-soft)}
+.counter-card b{font-weight:600}
+.nav-app{display:flex;align-items:center;gap:12px}
+.nav-app i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-weight:700;color:#fff;font-size:13px}

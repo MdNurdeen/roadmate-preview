@@ -4,7 +4,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s1.2";
+const APP_VERSION="2.0-s2";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -189,7 +189,7 @@ async function onResetSave(){const p=$("#reset-pass").value;if(p.length<8){setSt
   const {error}=await sb.auth.updateUser({password:p});
   if(error){setStatus("#reset-status",authError(error),"err");return;}
   toast(t("passwordSaved"));await afterSignIn();}
-async function signOut(){hideSheet();stopAll();try{await sb.auth.signOut();}catch(e){}
+async function signOut(){hideSheet();if(helperState.on)await stopAvailable(false);stopAll();job=null;try{await sb.auth.signOut();}catch(e){}
   user=null;profile=null;active=null;showScreen("s-auth");}
 
 /* ---------- profile + onboarding ---------- */
@@ -224,7 +224,8 @@ async function afterSignIn(){
   if(needsOnboarding()){showOnboarding();return;}
   enterApp();}
 function enterApp(){showScreen(null);renderUser();startLocation();ensureMap();
-  restoreActive().then(()=>{if(!active)go("home");});
+  restoreJob().then(hasJob=>{if(hasJob)return;restoreActive().then(()=>{if(!active)go("home");});});
+  loadShift();
   refreshHelpers();clearInterval(timers.helpers);timers.helpers=setInterval(refreshHelpers,20000);
   loadHistoryCount();registerSW();}
 function stopAll(){Object.values(timers).forEach(x=>{clearInterval(x);clearTimeout(x);});timers={};
@@ -297,10 +298,10 @@ function drawAreas(rows){areaMarkers.forEach(m=>m.remove());areaMarkers=[];if(!m
 function drawHelper(){if(!map)return;
   if(!helperPos||!active||active.status!=="accepted"){if(markers.helper){markers.helper.remove();markers.helper=null;}return;}
   if(markers.helper)markers.helper.setLngLat(helperPos);else markers.helper=marker("mk-car",IC.car,helperPos);}
-function drawRoute(){if(!map||!mapReady)return;const id="rm-route";
-  const coords=routeInfo&&routeInfo.coords;
+function drawRoute(){drawRouteFor(job&&jobRoute?jobRoute.coords:(active&&active.status==="accepted"&&routeInfo?routeInfo.coords:null));}
+function drawRouteFor(coords){if(!map||!mapReady)return;const id="rm-route";
   try{
-    if(!coords||!active||active.status!=="accepted"){if(map.getLayer(id))map.removeLayer(id);if(map.getLayer(id+"-glow"))map.removeLayer(id+"-glow");if(map.getSource(id))map.removeSource(id);return;}
+    if(!coords){if(map.getLayer(id))map.removeLayer(id);if(map.getLayer(id+"-glow"))map.removeLayer(id+"-glow");if(map.getSource(id))map.removeSource(id);return;}
     const data={type:"Feature",geometry:{type:"LineString",coordinates:coords}};
     if(map.getSource(id))map.getSource(id).setData(data);
     else{map.addSource(id,{type:"geojson",data});
@@ -330,13 +331,16 @@ async function refreshHelpers(){if(!sb||!user)return;
   renderHome();}
 
 /* ---------- views ---------- */
-function go(v){view=v;["home","type","details","active","history"].forEach(x=>$("#v-"+x).classList.toggle("hidden",x!==v));
+function go(v){view=v;["home","type","details","active","history","helper","offer","job"].forEach(x=>$("#v-"+x).classList.toggle("hidden",x!==v));
   $("#panel").scrollTop=0;
   if(v==="home"){renderHome();clearPin();pinPos=null;}
   if(v==="type")renderTypes();
   if(v==="details")renderDetails();
   if(v==="active")renderActive();
   if(v==="history")renderHistory();
+  if(v==="job")renderJob();
+  if(v==="offer")renderOffer();
+  if(v!=="offer"){clearInterval(counterPoll);}
   updateLocateFab();}
 function updateLocateFab(){requestAnimationFrame(()=>{const h=$("#panel").getBoundingClientRect().height;
   document.documentElement.style.setProperty("--dock-h",(window.innerWidth>=760?0:h)+"px");
@@ -357,6 +361,7 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   const onList=lsGet("waitlist:"+(user&&user.id))==="1";
   $("#btn-waitlist").textContent=onList?t("onWaitlist"):t("joinWaitlist");$("#btn-waitlist").disabled=onList;
   $("#tile-history-v").textContent=historyCount==null?"—":historyCount?t("requestsCount",{n:historyCount}):t("noneYet");
+  renderAvail();renderReqs();
   updateLocateFab();}
 
 function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="type" data-type="${h.id}">
@@ -404,18 +409,25 @@ async function sendRequest(){if(sendBusy||!selType)return;
 async function restoreActive(){
   try{const {data}=await sb.from("help_requests").select("*").eq("requester_id",user.id).in("status",["open","accepted"])
       .order("created_at",{ascending:false}).limit(1);
-    if(data&&data[0]){active=data[0];startActive();}}catch(e){}}
+    if(data&&data[0]){if(isStale(data[0])){expireReq(data[0]);return;}active=data[0];startActive();}}catch(e){}}
+/* helpers only see requests from the last 30 min, so an open request older than an hour is dead: close it */
+const STALE_MS=60*60*1000;
+function isStale(r){return r.status==="open"&&Date.now()-new Date(r.reopened_at||r.created_at).getTime()>STALE_MS;}
+async function expireReq(r){try{await sb.rpc("cancel_help_request",{p_id:r.id,p_reason:"Waiting too long",p_note:"Expired"});}catch(e){}
+  toast(t("reqExpired"));}
 function startActive(){go("active");drawAreas([]);clearPin();drawPin(false);
   clearInterval(timers.req);timers.req=setInterval(pollActive,4000);
   if(active.status==="accepted")onAccepted(false);else fitActive();}
 function stopActive(){clearInterval(timers.req);clearInterval(timers.loc);clearInterval(timers.myloc);
   active=null;helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
   drawHelper();drawRoute();clearPin();refreshHelpers();go("home");}
-async function pollActive(){if(!active)return;const id=active.id,was=active.status;
+async function pollActive(){if(!active)return;const id=active.id,was=active.status,prevArrived=active.arrived_at;pollCounters();
   try{const {data,error}=await sb.from("help_requests").select("*").eq("id",id).maybeSingle();
     if(error||!data||!active||active.id!==id)return;
     active=data;
-    if(data.status==="accepted"&&was!=="accepted"){chime();onAccepted(true);}
+    if(isStale(data)){expireReq(data);stopActive();return;}
+    if(data.arrived_at&&!(prevArrived)){chime();}
+    if(data.status==="accepted"&&was!=="accepted"){chime();reqCounters=[];onAccepted(true);}
     else if(data.status==="open"&&was==="accepted"){toast(t("helperCancelled"));helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
       clearInterval(timers.loc);clearInterval(timers.myloc);drawHelper();drawRoute();fitActive();}
     else if(data.status==="resolved"){toast(t("resolved"));stopActive();return;}
@@ -423,7 +435,7 @@ async function pollActive(){if(!active)return;const id=active.id,was=active.stat
     renderActive();
   }catch(e){}}
 async function onAccepted(fresh){
-  try{const {data}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given,verified").eq("id",active.helper_id).maybeSingle();
+  try{const {data}=await sb.from("profiles").select("*").eq("id",active.helper_id).maybeSingle();
     helperProfile=data||{first_name:"Your helper"};}catch(e){helperProfile={first_name:"Your helper"};}
   try{const {data}=await sb.rpc("get_matched_vehicle",{p_request:active.id});helperVehicle=(Array.isArray(data)?data[0]:data)||null;}catch(e){}
   renderActive();pollHelperLoc();
@@ -431,7 +443,7 @@ async function onAccepted(fresh){
   clearInterval(timers.myloc);timers.myloc=setInterval(pushMyLoc,10000);pushMyLoc();
   if(fresh&&"Notification" in window&&Notification.permission==="granted"&&document.hidden){
     try{new Notification(t("comingTitle",{name:helperProfile.first_name}),{icon:"icon-192.png"});}catch(e){}}}
-async function pushMyLoc(){if(!active||active.status!=="accepted"||!myPos||Date.now()-myPosAt>60000)return;
+async function pushMyLoc(){if(!active||active.status!=="accepted"||!myPos||Date.now()-myPosAt>600000)return;
   try{await sb.rpc("update_request_location",{p_request:active.id,p_lat:myPos[1],p_lng:myPos[0]});}catch(e){}}
 async function pollHelperLoc(){if(!active||active.status!=="accepted")return;const id=active.id;
   try{const {data}=await sb.rpc("get_request_locations",{p_request:id});
@@ -450,7 +462,7 @@ async function fetchRoute(){if(!helperPos||!active)return;routeAt=Date.now();
   catch(e){routeInfo=null;}}
 function helperKm(){if(!helperPos||!active)return null;return distKm(helperPos,[Number(active.exact_lng),Number(active.exact_lat)]);}
 function stage(){if(!active)return 0;if(active.status==="open")return 1;
-  if(active.status==="accepted"){const km=helperKm();return km!=null&&km<0.12?4:helperPos?3:2;}
+  if(active.status==="accepted"){if(active.arrived_at)return 4;const km=helperKm();return km!=null&&km<0.12?4:helperPos?3:2;}
   return 5;}
 function renderActive(){if(!active||view!=="active")return;
   const st=stage(),name=(helperProfile&&helperProfile.first_name)||"";
@@ -472,7 +484,9 @@ function renderActive(){if(!active||view!=="active")return;
     $("#act-helper").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(helperProfile)}</div><div class="t"><b>${esc(name)}</b>
       <span>${rating}${esc(t("helpsCount",{n:Number(helperProfile.helps_given)||0}))}${car?" · "+esc(car):""}</span>
       ${v.plate?`<span class="plate">${esc(v.plate)}</span>`:""}</div></div>`;}
-  else $("#act-helper").innerHTML="";
+  else $("#act-helper").innerHTML=countersHtml();
+  if(st>=2&&helperProfile&&Array.isArray(helperProfile.gear)&&helperProfile.gear.length){const miss=missingGear(ht.id,helperProfile.gear);
+    if(miss.length)$("#act-helper").insertAdjacentHTML("beforeend",`<div class="warn" style="margin-top:10px">${IC.info}<span>${esc(t("mayNeed",{gear:gearNames(miss)[0].toLowerCase()}))}</span></div>`);}
   /* timeline */
   const steps=[["stSentT","stSentS"],["stAcceptT","stAcceptS"],["stWayT","stWayS"],["stArriveT","stArriveS"],["stDoneT","stDoneS"]];
   $("#timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<st?"done":n===st?"now":"";
@@ -482,19 +496,26 @@ function renderActive(){if(!active||view!=="active")return;
   if(st>=2)acts.push(`<button class="btn" id="act-done">${esc(t("markDone"))}</button>`);
   else acts.push(`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`);
   $("#act-actions").innerHTML=acts.join("");
-  $("#act-cancel").onclick=()=>openCancel();
+  $("#act-cancel").onclick=()=>openCancel(false);
   if($("#act-done"))$("#act-done").onclick=markDone;
   if($("#act-map"))$("#act-map").onclick=fitActive;
   $("#act-info").innerHTML=`<div class="menu-list" style="padding:0 15px"><div class="kv"><span>${esc(t("yourOffer").charAt(0)+t("yourOffer").slice(1).toLowerCase())}</span><b>${esc(money(active.offer_amount))}</b></div>
     ${active.note?`<div class="kv"><span>Note</span><b style="font-weight:500">${esc(active.note)}</b></div>`:""}</div>
     <p class="note-pay" style="margin-top:12px">${IC.info}<span>${esc(t("payNotice"))}</span></p>`;
   updateLocateFab();}
-let cancelReason=null;
-function openCancel(){cancelReason=null;const list=S.cancelReasons||[];
+let cancelReason=null,cancelHelper=false;
+function openCancel(helperMode){cancelReason=null;cancelHelper=!!helperMode;const list=(cancelHelper?S.helperCancelReasons:S.cancelReasons)||[];
+  $("#sh-cancel h2").textContent=cancelHelper?t("helperCancelTitle"):t("cancelTitle");
+  $("#sh-cancel p.muted").textContent=cancelHelper?t("helperCancelWhy"):t("cancelWhy");
   $("#cancel-reasons").innerHTML=list.map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("");
   $$("#cancel-reasons .chip").forEach(b=>b.onclick=()=>{cancelReason=b.dataset.r;$$("#cancel-reasons .chip").forEach(x=>x.classList.toggle("on",x===b));});
   $("#cancel-note").value="";$("#cancel-note").placeholder=t("cancelNotePh");showSheet("sh-cancel");}
-async function confirmCancel(){if(!active)return;const btn=$("#btn-cancel-confirm");btn.disabled=true;
+async function confirmCancel(){const btn=$("#btn-cancel-confirm");
+  if(cancelHelper&&job){btn.disabled=true;
+    try{const {data,error}=await sb.rpc("helper_cancel_request",{p_id:job.id,p_reason:cancelReason||"Other",p_note:$("#cancel-note").value.trim()||null});
+      const row=Array.isArray(data)?data[0]:data;if(error||!row)throw error||new Error("x");
+      hideSheet();endJob(t("helperCancelled2"));}catch(e){toast(t("cancelFailed"),"err");}finally{btn.disabled=false;}return;}
+  if(!active)return;btn.disabled=true;
   try{const {data,error}=await sb.rpc("cancel_help_request",{p_id:active.id,p_reason:cancelReason||"Other",p_note:$("#cancel-note").value.trim()||null});
     const row=Array.isArray(data)?data[0]:data;
     if(error||!row||row.status!=="cancelled")throw error||new Error("not cancelled");
@@ -522,6 +543,324 @@ async function renderHistory(){const list=$("#history-list");list.innerHTML=`<di
         <span class="small muted">${esc(role)} · ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}))}</span></span>
         <span style="text-align:right"><b style="display:block;font-weight:600">${esc(money(r.offer_amount))}</b><span class="tiny ${r.status==="resolved"?"":"faint"}" style="${r.status==="resolved"?"color:var(--green)":""}">${esc(stTxt[r.status]||r.status)}</span></span></div>`;}).join("");
   }catch(e){list.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("tryAgain"))}</span></div>`;}}
+
+/* =====================================================================
+   Stage 2: the helper side
+   ===================================================================== */
+const GEAR=["cables","jumppack","jack","compressor","fuelcan","strap","lockout"];
+/* gear a help type needs: any one of the list is enough */
+const GEAR_NEEDS={battery:["cables","jumppack"],tire:["jack"],fuel:["fuelcan"],lockout:["lockout"],tow:["strap"]};
+const GEAR_FIRST_MS=60000;     /* requests go to helpers with the right gear first */
+let helperState={on:false,until:null,forever:false},availBusy=false,durPick=lsGet("dur","4");
+let openReqs=[],seenReqs=new Set(),selReq=null,reqMarkers=[],counterRow=null,counterPoll=null,sqlV2=null;
+let job=null,jobPerson=null,jobRoute=null,jobRouteAt=0,reqCounters=[];
+
+function isHelper(){return !!(profile&&(profile.is_helper||lsGet("helper:"+(user&&user.id))==="1"));}
+function myGear(){if(profile&&Array.isArray(profile.gear)&&profile.gear.length)return profile.gear;
+  try{return JSON.parse(lsGet("gear:"+(user&&user.id),"[]"));}catch(e){return [];}}
+function myTypes(){if(profile&&Array.isArray(profile.help_types)&&profile.help_types.length)return profile.help_types;
+  try{const l=JSON.parse(lsGet("types:"+(user&&user.id),"[]"));if(l.length)return l;}catch(e){}
+  return HELP_TYPES.filter(h=>h.id!=="other").map(h=>h.id);}
+function gearNames(ids){const g=S.gear||{};return ids.map(i=>g[i]||i);}
+function gearText(ids){const n=gearNames(ids);return n.length>1?n.slice(0,-1).join(", ")+" or "+n[n.length-1]:n[0]||"";}
+function missingGear(typeId,gear){const need=GEAR_NEEDS[typeId];if(!need)return [];
+  return need.some(g=>(gear||[]).includes(g))?[]:need;}
+function approxLL(pos){return [Math.round(pos[0]/0.005)*0.005,Math.round(pos[1]/0.005)*0.005];}
+function isMissingColumn(e){return e&&/column|schema cache|PGRST204|42703/i.test(String(e.message||e.code||""));}
+function isMissingFn(e){return e&&/function|PGRST202|42883|Could not find/i.test(String(e.message||e.code||""));}
+
+/* ---------- helper profile ---------- */
+async function openHelperSetup(){go("helper");
+  $("#hp-make").placeholder=t("makePh");$("#hp-colour").placeholder=t("colourPh");$("#hp-plate").placeholder=t("platePh");
+  const types=myTypes(),gear=myGear();
+  $("#hp-types").innerHTML=HELP_TYPES.filter(h=>h.id!=="other").map(h=>`<button class="chip${types.includes(h.id)?" on":""}" data-v="${h.id}">${esc(h.db)}</button>`).join("");
+  $("#hp-gear").innerHTML=GEAR.map(g=>`<button class="chip${gear.includes(g)?" on":""}" data-v="${g}">${esc((S.gear||{})[g]||g)}</button>`).join("");
+  $$("#hp-types .chip,#hp-gear .chip").forEach(b=>b.onclick=()=>b.classList.toggle("on"));
+  $("#hp-free").checked=!!(profile&&profile.free_help)||lsGet("free:"+user.id)==="1";
+  $("#hp-confirm").checked=isHelper();setStatus("#hp-status","");
+  try{const {data}=await sb.rpc("get_my_vehicle");const v=(Array.isArray(data)?data[0]:data)||{};
+    if(!$("#hp-make").value)$("#hp-make").value=v.make||"";if(!$("#hp-colour").value)$("#hp-colour").value=v.colour||"";
+    if(!$("#hp-plate").value)$("#hp-plate").value=v.plate||"";}catch(e){}}
+async function saveHelper(){
+  const make=$("#hp-make").value.trim(),colour=$("#hp-colour").value.trim(),plate=$("#hp-plate").value.trim().toUpperCase();
+  const types=$$("#hp-types .chip.on").map(b=>b.dataset.v),gear=$$("#hp-gear .chip.on").map(b=>b.dataset.v),free=$("#hp-free").checked;
+  if(!make||!colour||!plate){setStatus("#hp-status",t("needCar"),"err");return;}
+  if(!types.length){setStatus("#hp-status",t("needType"),"err");return;}
+  if(!$("#hp-confirm").checked){setStatus("#hp-status",t("needLicence"),"err");return;}
+  const btn=$("#btn-hp-save");btn.disabled=true;
+  try{
+    const veh=await sb.rpc("save_my_vehicle",{p_make:make.slice(0,60),p_colour:colour.slice(0,30),p_plate:plate.slice(0,12)});
+    if(veh.error)throw veh.error;
+    const helpOffered=types.map(id=>HELP_TYPES.find(h=>h.id===id).db);
+    let up=await sb.from("profiles").update({is_helper:true,help_types:types,gear,free_help:free,
+      helper_confirmed_at:new Date().toISOString(),help_offered:helpOffered}).eq("id",user.id).select().single();
+    let local=false;
+    if(up.error&&isMissingColumn(up.error)){local=true;sqlV2=false;
+      up=await sb.from("profiles").update({help_offered:helpOffered}).eq("id",user.id).select().single();}
+    if(up.error)throw up.error;
+    profile=up.data;
+    lsSet("helper:"+user.id,"1");lsSet("gear:"+user.id,JSON.stringify(gear));lsSet("types:"+user.id,JSON.stringify(types));lsSet("free:"+user.id,free?"1":"0");
+    toast(local?t("helperSavedLocal"):t("helperSaved"));go("home");
+  }catch(e){setStatus("#hp-status",authError(e),"err");}
+  finally{btn.disabled=false;}}
+
+/* ---------- available switch ---------- */
+async function loadShift(){if(!isHelper())return;
+  try{const {data}=await sb.from("alert_shifts").select("active,expires_at").eq("driver_id",user.id).maybeSingle();
+    if(data&&data.active&&data.expires_at&&new Date(data.expires_at)>new Date()){
+      helperState={on:true,until:data.expires_at,forever:lsGet("forever:"+user.id)==="1"};startHelperLoops();}
+  }catch(e){}
+  renderHome();}
+function renderAvail(){const card=$("#avail-card");const on=helperState.on;
+  card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
+  $("#avail-switch").checked=on;
+  $("#avail-sub").textContent=on?(helperState.forever?t("availOnUntil"):t("availOn",{t:new Date(helperState.until).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})):t("availOff");
+  const dur=$("#avail-dur");dur.classList.toggle("hidden",on);
+  dur.innerHTML=[["1","dur1"],["4","dur4"],["8","dur8"],["0","durOff"]].map(([v,k])=>`<button class="chip${durPick===v?" on":""}" data-d="${v}">${esc(t(k))}</button>`).join("");
+  $$("#avail-dur .chip").forEach(b=>b.onclick=()=>{durPick=b.dataset.d;lsSet("dur",durPick);renderAvail();});
+  $("#tile-helper").querySelector(".v").textContent=isHelper()?t("tileHelperOn"):t("tileHelperV");}
+async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
+  try{
+    if(on){
+      if(!myPos){toast(t("needLocForAvail"),"err");startLocation();return;}
+      const forever=durPick==="0",hours=forever?12:Number(durPick)||4,a=approxLL(myPos);
+      const {data,error}=await sb.rpc("set_alert_shift",{p_active:true,p_lat:a[1],p_lng:a[0],p_radius_km:15,p_hours:hours});
+      if(error)throw error;const row=Array.isArray(data)?data[0]:data;
+      helperState={on:true,until:row&&row.expires_at||new Date(Date.now()+hours*3600e3).toISOString(),forever};
+      lsSet("forever:"+user.id,forever?"1":"0");
+      await pushPresence(true);startHelperLoops();toast(t("availStarted"));
+      ensurePush().catch(()=>toast(t("pushFailed")));
+    }else{await stopAvailable(false);toast(t("availStopped"));}
+  }catch(e){toast(authError(e),"err");}
+  finally{availBusy=false;$("#avail-switch").disabled=false;renderAvail();renderHome();}}
+async function stopAvailable(ended){helperState={on:false,until:null,forever:false};stopHelperLoops();
+  try{await sb.rpc("set_alert_shift",{p_active:false});}catch(e){}
+  await pushPresence(false);openReqs=[];drawReqMarkers();renderReqs();
+  if(ended)toast(t("availEnded"));}
+async function pushPresence(on){if(!myPos||!user)return;const a=approxLL(myPos);
+  try{await sb.from("presence").upsert({driver_id:user.id,available:on,approx_lat:a[1],approx_lng:a[0],updated_at:new Date().toISOString()});}catch(e){}}
+function startHelperLoops(){stopHelperLoops();
+  timers.presence=setInterval(()=>{if(helperState.on&&!job)pushPresence(true);},25000);
+  timers.reqs=setInterval(pollRequests,5000);pollRequests();
+  timers.shift=setInterval(checkShift,30000);}
+function stopHelperLoops(){["presence","reqs","shift"].forEach(k=>{clearInterval(timers[k]);delete timers[k];});}
+async function checkShift(){if(!helperState.on)return;const left=new Date(helperState.until).getTime()-Date.now();
+  if(helperState.forever&&left<3600e3&&myPos){const a=approxLL(myPos);
+    try{const {data}=await sb.rpc("set_alert_shift",{p_active:true,p_lat:a[1],p_lng:a[0],p_radius_km:15,p_hours:12});
+      const row=Array.isArray(data)?data[0]:data;if(row)helperState.until=row.expires_at;}catch(e){}
+    renderAvail();return;}
+  if(left<=0){await stopAvailable(true);renderHome();}}
+
+/* push notifications (existing backend: push-alerts function) */
+function b64ToBytes(b64){const pad="=".repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));
+  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
+async function ensurePush(){if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("unsupported");
+  if(Notification.permission==="default")await Notification.requestPermission();
+  if(Notification.permission!=="granted")throw new Error("denied");
+  const r=await fetch(SB_URL+"/functions/v1/push-alerts?action=config",{headers:{apikey:SB_KEY}});const cfg=await r.json();
+  if(!cfg||!cfg.publicKey)throw new Error("no key");const key=b64ToBytes(cfg.publicKey);
+  const reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&sub.options&&sub.options.applicationServerKey){const k=new Uint8Array(sub.options.applicationServerKey);
+    if(k.length!==key.length||k.some((x,i)=>x!==key[i])){await sub.unsubscribe().catch(()=>{});sub=null;}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  const j=sub.toJSON();const {error}=await sb.rpc("save_push_subscription",{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_user_agent:navigator.userAgent});
+  if(error)throw error;}
+
+/* ---------- requests near the helper ---------- */
+async function pollRequests(){if(!helperState.on||job||active)return;
+  try{const {data,error}=await sb.from("open_requests_approx").select("*").neq("requester_id",user.id).order("created_at",{ascending:false});
+    if(error)throw error;
+    const origin=myPos||HALIFAX,gear=myGear(),types=myTypes(),free=!!(profile&&profile.free_help);
+    let rows=(data||[]).filter(r=>validLL(r.approx_lat,r.approx_lng)).map(r=>{const ht=typeFor(r.help_type);
+      const km=distKm(origin,[Number(r.approx_lng),Number(r.approx_lat)]);const miss=missingGear(ht.id,gear);
+      const age=Date.now()-new Date(r.reopened_at||r.created_at).getTime();
+      return {...r,_type:ht,_km:km,_miss:miss,_age:age};})
+      .filter(r=>r._km<=25)
+      /* gear first: for the first minute only helpers with the right gear (and who offer that help) see it */
+      .filter(r=>r._age>=GEAR_FIRST_MS||(!r._miss.length&&(r._type.id==="other"||types.includes(r._type.id))));
+    rows.sort((a,b)=>(free&&Number(a.offer_amount)<=0?-1:0)-(free&&Number(b.offer_amount)<=0?-1:0)||a._km-b._km);
+    const fresh=rows.filter(r=>!seenReqs.has(r.id));
+    if(fresh.length&&seenReqs.size+openReqs.length>0)chime();
+    if(fresh.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+      try{new Notification(fresh[0]._type.db+" · "+money(fresh[0].offer_amount),{body:t("reqKm",{km:fresh[0]._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+fresh[0].id});}catch(e){}}
+    rows.forEach(r=>r._new=!seenReqs.has(r.id)&&seenReqs.size>0);
+    openReqs=rows;rows.forEach(r=>seenReqs.add(r.id));
+    if(seenReqs.size===0)seenReqs.add("_init");
+    drawReqMarkers();renderReqs();
+    if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)&&!counterRow){toast(t("taken"));go("home");}
+  }catch(e){}}
+function renderReqs(){const box=$("#reqs");const show=isHelper()&&helperState.on&&!active&&!job;
+  box.classList.toggle("hidden",!show);if(!show)return;
+  $("#reqs-count").textContent=openReqs.length?String(openReqs.length):"";
+  $("#req-list").innerHTML=openReqs.length?openReqs.map(r=>`<button class="req${r._new?" new":""}" data-id="${r.id}">
+      <span class="ic">${IC[r._type.ic]}</span>
+      <span class="t"><b>${esc(r.help_type)}${Number(r.offer_amount)<=0?`<span class="pill green">${esc(t("freeBadge"))}</span>`:""}${r._miss.length?`<span class="pill amber">${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}</b>
+      <span>${esc(t("reqKm",{km:r._km.toFixed(1)}))} · ${esc(ago(r.reopened_at||r.created_at))}${r.note?" · "+esc(r.note):""}</span></span>
+      <span class="p">${esc(money(r.offer_amount))}</span></button>`).join("")
+    :`<p class="small muted" style="padding:6px 2px">${esc(t("noRequests"))}</p>`;
+  $$("#req-list .req").forEach(b=>b.onclick=()=>openOffer(b.dataset.id));
+  updateLocateFab();}
+function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!map||job||active||!helperState.on)return;
+  openReqs.slice(0,30).forEach(r=>{const m=marker("mk-req",IC[r._type.ic],[Number(r.approx_lng),Number(r.approx_lat)]);
+    m.getElement().onclick=()=>openOffer(r.id);reqMarkers.push(m);});}
+
+/* ---------- one request, seen by the helper ---------- */
+async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;
+  go("offer");flyTo([Number(selReq.approx_lng),Number(selReq.approx_lat)],14);renderOffer();
+  try{const {data}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").eq("id",selReq.requester_id).maybeSingle();
+    selReq._person=data||{first_name:"Someone"};}catch(e){selReq._person={first_name:"Someone"};}
+  try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",id).eq("helper_id",user.id).maybeSingle();
+    if(error&&isMissingColumn(error))sqlV2=false;else if(!error)sqlV2=true;
+    counterRow=data||null;if(counterRow&&counterRow.status==="pending")startCounterPoll();}catch(e){}
+  renderOffer();}
+function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
+  $("#of-eyebrow").textContent=t("ofEyebrow",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}).toUpperCase();
+  $("#of-title").textContent=r.help_type;
+  const rating=Number(p.rating)>0&&Number(p.helps_given)>=3?` · ★ ${Number(p.rating).toFixed(1)}`:"";
+  let body=`<div class="helper-card"><div class="avatar md">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${esc(t("areaOnly"))}${rating}</span></div>
+    <div class="p" style="text-align:right"><b style="font-size:20px;font-weight:600">${esc(money(r.offer_amount))}</b></div></div>`;
+  if(r.note)body+=`<div class="menu-list" style="padding:0 14px"><div class="kv"><span>Note</span><b style="font-weight:500">${esc(r.note)}</b></div></div>`;
+  if(r._miss.length)body+=`<div class="warn">${IC.info}<span><b>${esc(t("gearWarnTitle"))}</b>${esc(t("gearWarnText",{gear:gearText(r._miss)}))}</span></div>`;
+  $("#of-body").innerHTML=`<div class="stack-s">${body}</div>`;
+  const name=p.first_name||"";let acts="";
+  if(counterRow&&counterRow.status==="pending")acts=`<div class="counter-card"><span>${esc(t("counterWaiting",{name,p:money(counterRow.amount)}))}</span><button class="btn ghost slim" id="of-withdraw">${esc(t("withdraw"))}</button></div>`;
+  else{
+    if(counterRow&&counterRow.status==="declined")acts+=`<div class="warn red" style="margin-bottom:10px">${IC.info}<span>${esc(t("counterDeclined",{name,p:money(r.offer_amount)}))}</span></div>`;
+    acts+=`<div class="stack-s"><button class="btn" id="of-accept">${esc(Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree"))}</button>`;
+    if(!counterRow&&sqlV2!==false)acts+=`<button class="btn ghost" id="of-counter">${esc(t("counterBtn"))}</button>`;
+    acts+=`</div>`;}
+  $("#of-actions").innerHTML=acts;
+  if($("#of-accept"))$("#of-accept").onclick=()=>acceptRequest(r.id);
+  if($("#of-counter"))$("#of-counter").onclick=openCounter;
+  if($("#of-withdraw"))$("#of-withdraw").onclick=withdrawCounter;
+  updateLocateFab();}
+let ctVal=0;
+function openCounter(){const r=selReq;ctVal=Math.max(5,Math.round((Number(r.offer_amount)||15)/5)*5+5);
+  $("#counter-text").textContent=t("counterText",{name:(r._person&&r._person.first_name)||"",p:money(r.offer_amount)});
+  $("#ct-price").value=ctVal;showSheet("sh-counter");}
+async function sendCounter(){const r=selReq;const amt=Math.max(1,Math.min(1000,Number($("#ct-price").value)||ctVal));
+  const btn=$("#btn-ct-send");btn.disabled=true;
+  try{const {data,error}=await sb.rpc("send_counter_offer",{p_request:r.id,p_amount:amt});
+    if(error){if(isMissingFn(error)){sqlV2=false;hideSheet();toast(t("counterUnavailable"),"err");renderOffer();return;}throw error;}
+    counterRow=Array.isArray(data)?data[0]:data;hideSheet();toast(t("counterSent",{name:(r._person&&r._person.first_name)||""}));
+    startCounterPoll();renderOffer();
+  }catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
+async function withdrawCounter(){if(!counterRow)return;
+  try{await sb.rpc("withdraw_counter_offer",{p_id:counterRow.id});}catch(e){}
+  clearInterval(counterPoll);counterRow={...counterRow,status:"withdrawn"};renderOffer();}
+function startCounterPoll(){clearInterval(counterPoll);counterPoll=setInterval(async()=>{
+  if(!counterRow){clearInterval(counterPoll);return;}
+  try{const {data}=await sb.from("counter_offers").select("*").eq("id",counterRow.id).maybeSingle();if(!data)return;
+    const was=counterRow.status;counterRow=data;
+    if(data.status!=="pending")clearInterval(counterPoll);
+    if(data.status==="accepted"&&was==="pending"){chime();toast(t("counterAccepted",{name:(selReq&&selReq._person&&selReq._person.first_name)||"",p:money(data.amount)}));
+      await acceptRequest(data.request_id);return;}
+    if(data.status==="declined"&&was==="pending"){chime();if(selReq)selReq.offer_amount=selReq.offer_amount;}
+    if(data.status==="expired"){toast(t("taken"));go("home");return;}
+    renderOffer();}catch(e){}},3000);}
+async function acceptRequest(id){const btn=$("#of-accept");if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>';}
+  try{await pushPresence(true);
+    const {data,error}=await sb.rpc("accept_help_request",{p_id:id});const row=Array.isArray(data)?data[0]:data;
+    if(error||!row){toast(/blocked/i.test((error&&error.message)||"")?"You can't be matched with this person.":t("taken"),"err");pollRequests();go("home");return;}
+    clearInterval(counterPoll);counterRow=null;startJob(row,true);
+  }catch(e){toast(authError(e),"err");}
+  finally{if(btn)btn.disabled=false;}}
+
+/* ---------- the job (helper side) ---------- */
+async function restoreJob(){
+  try{const {data}=await sb.from("help_requests").select("*").eq("helper_id",user.id).eq("status","accepted").order("accepted_at",{ascending:false}).limit(1);
+    if(data&&data[0]){startJob(data[0],false);return true;}}catch(e){}
+  return false;}
+async function startJob(row,fresh){job=row;selReq=null;reqMarkers.forEach(m=>m.remove());reqMarkers=[];drawAreas([]);
+  try{const {data}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").eq("id",row.requester_id).maybeSingle();jobPerson=data||{first_name:"Them"};}
+  catch(e){jobPerson={first_name:"Them"};}
+  if(fresh)toast(t("accepted",{name:jobPerson.first_name}));
+  go("job");drawJobPin();fetchJobRoute();
+  clearInterval(timers.job);timers.job=setInterval(pollJob,4000);
+  clearInterval(timers.jobloc);timers.jobloc=setInterval(pushJobLoc,8000);pushJobLoc();}
+function endJob(msg){clearInterval(timers.job);clearInterval(timers.jobloc);job=null;jobPerson=null;jobRoute=null;
+  clearPin();drawRoute();if(msg)toast(msg);go("home");if(helperState.on)pollRequests();else refreshHelpers();}
+async function pollJob(){if(!job)return;const id=job.id;
+  try{const {data}=await sb.from("help_requests").select("*").eq("id",id).maybeSingle();if(!data||!job||job.id!==id)return;
+    if(data.status==="cancelled"){chime();endJob(t("requesterCancelledJob",{name:jobPerson.first_name}));return;}
+    if(data.status==="resolved"){endJob(t("jobResolved"));return;}
+    if(data.status==="open"||data.helper_id!==user.id){endJob(t("helperCancelled2"));return;}
+    if(!data.arrived_at&&localArrived[data.id])data.arrived_at=localArrived[data.id];
+    job=data;if(!jobRoute||Date.now()-jobRouteAt>30000)fetchJobRoute();renderJob();}catch(e){}}
+async function pushJobLoc(){if(!job||!myPos||Date.now()-myPosAt>600000)return;
+  try{await sb.rpc("update_request_location",{p_request:job.id,p_lat:myPos[1],p_lng:myPos[0]});}catch(e){}}
+function jobDest(){return validLL(job&&job.exact_lat,job&&job.exact_lng)?[Number(job.exact_lng),Number(job.exact_lat)]:null;}
+function drawJobPin(){const d=jobDest();if(!d||!map)return;pinPos=null;
+  if(markers.pin)markers.pin.setLngLat(d);else markers.pin=marker("mk-pin",PIN_SVG,d,{anchor:"bottom"});
+  const pts=[d];if(myPos)pts.push(myPos);
+  if(pts.length>1){const b=new maplibregl.LngLatBounds(pts[0],pts[0]);pts.forEach(p=>b.extend(p));
+    const pad=window.innerWidth>=760?{left:470,top:110,right:70,bottom:70}:{top:110,bottom:Math.min(window.innerHeight*.58,460),left:50,right:50};
+    map.fitBounds(b,{padding:pad,maxZoom:16,duration:700});}else flyTo(d,15);}
+async function fetchJobRoute(){const d=jobDest();if(!d||!myPos)return;jobRouteAt=Date.now();
+  try{const r=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${myPos[0]},${myPos[1]};${d[0]},${d[1]}?overview=full&geometries=geojson`),8000);
+    const j=await r.json();const rt=j&&j.routes&&j.routes[0];
+    if(rt){jobRoute={km:rt.distance/1000,min:Math.max(1,Math.round(rt.duration/60)),coords:rt.geometry.coordinates};routeInfo=jobRoute;drawRouteFor(jobRoute.coords);renderJob();}}
+  catch(e){}}
+function jobStage(){if(!job)return 0;if(job.arrived_at)return 3;const d=jobDest();
+  if(d&&myPos&&distKm(myPos,d)<0.12)return 3;return 2;}
+function renderJob(){if(!job||view!=="job")return;const name=jobPerson.first_name||"";const st=jobStage();const ht=typeFor(job.help_type);
+  const km=jobRoute?jobRoute.km:(jobDest()&&myPos?distKm(myPos,jobDest()):null);
+  const eta=jobRoute?`<div class="eta"><b>${jobRoute.min}</b><span>${esc(t("min"))} · ${esc(t("kmAway",{km:jobRoute.km.toFixed(1)}))}</span></div>`
+    :km!=null?`<div class="eta"><b>${Math.max(1,Math.round(km*1.4/40*60))}</b><span>${esc(t("min"))} · ${esc(t("kmAway",{km:km.toFixed(1)}))}</span></div>`:"";
+  $("#job-hero").innerHTML=`<span class="eyebrow">${esc(ht.db.toUpperCase())} · ${esc(money(job.offer_amount))}</span><span class="big">${esc(st>=3?t("jobArrived",{name}):t("jobComing",{name}))}</span>${st<3?eta:""}`;
+  const miss=missingGear(ht.id,myGear());
+  $("#job-gear").innerHTML=miss.length?`<div class="warn">${IC.info}<span><b>${esc(t("gearMsgTitle"))}</b>${esc(t("gearMsgText",{gear:gearText(miss),tip:(S.tips||{})[ht.id]||""}))}</span></div>`:"";
+  $("#job-person").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(jobPerson)}</div><div class="t"><b>${esc(name)}</b><span>${esc(job.note||ht.db)}</span></div></div>`;
+  const steps=[["jtAcceptT","jtAcceptS"],["jtWayT","jtWayS"],["jtArriveT","jtArriveS"],["jtDoneT","jtDoneS"]];
+  const cur=job.arrived_at?4:st>=3?3:2;
+  $("#job-timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<cur?"done":n===cur?"now":"";
+    return `<li class="${cls}"><span class="b">${n<cur?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=cur+1?`<span>${esc(t(s[1],{name}))}</span>`:""}</span></li>`;}).join("");
+  let acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
+  acts+=`<div class="row2">${!job.arrived_at?`<button class="btn ghost" id="job-arrived">${esc(t("imHere"))}</button>`:`<button class="btn ghost" id="job-done">${esc(t("markDone"))}</button>`}<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
+  $("#job-actions").innerHTML=acts;
+  $("#job-nav").onclick=openNav;$("#job-cancel").onclick=()=>openCancel(true);
+  if($("#job-arrived"))$("#job-arrived").onclick=markArrivedHelper;
+  if($("#job-done"))$("#job-done").onclick=markJobDone;
+  $("#job-info").innerHTML=`<p class="note-pay">${IC.info}<span>${esc(t("payNotice"))}</span></p>`;
+  updateLocateFab();}
+const localArrived={};
+async function markArrivedHelper(){if(!job)return;
+  try{const {data,error}=await sb.rpc("mark_arrived",{p_request:job.id});
+    if(error){if(isMissingFn(error)){localArrived[job.id]=new Date().toISOString();job={...job,arrived_at:localArrived[job.id]};}else throw error;}
+    else{const row=Array.isArray(data)?data[0]:data;if(row)job=row;}
+    toast(t("arrivedSent",{name:jobPerson.first_name}));renderJob();}
+  catch(e){toast(authError(e),"err");}}
+async function markJobDone(){if(!job)return;
+  if(!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
+  try{const {error}=await sb.rpc("close_help_request",{p_id:job.id,p_status:"resolved"});if(error)throw error;endJob(t("jobResolved"));}
+  catch(e){toast(t("tryAgain"),"err");}}
+function openNav(){const d=jobDest();if(!d)return;const ll=d[1]+","+d[0];
+  const apps=[["Google Maps","#1a73e8","G",`https://www.google.com/maps/dir/?api=1&destination=${ll}&travelmode=driving`],
+    ["Apple Maps","#111","",`https://maps.apple.com/?daddr=${ll}&dirflg=d`],
+    ["Waze","#33ccff","W",`https://waze.com/ul?ll=${ll}&navigate=yes`]];
+  $("#nav-list").innerHTML=apps.map(a=>`<a class="menu-item nav-app" href="${a[3]}" target="_blank" rel="noopener"><i style="background:${a[1]}">${a[2]}</i><span class="t">${a[0]}</span></a>`).join("");
+  showSheet("sh-nav");}
+
+/* ---------- requester side: counter-offers on my request ---------- */
+async function pollCounters(){if(!active||active.status!=="open"||sqlV2===false)return;
+  try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",active.id).eq("status","pending").order("created_at");
+    if(error){if(isMissingColumn(error)||/relation|does not exist|PGRST205/i.test(error.message||""))sqlV2=false;return;}
+    sqlV2=true;const ids=new Set(reqCounters.map(c=>c.id));const rows=data||[];
+    const need=rows.filter(c=>!c._p).map(c=>c.helper_id);
+    if(need.length){const {data:ps}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").in("id",need);
+      rows.forEach(c=>c._p=(ps||[]).find(p=>p.id===c.helper_id)||{first_name:"A helper"});}
+    if(rows.some(c=>!ids.has(c.id)))chime();
+    reqCounters=rows;renderActive();}catch(e){}}
+function countersHtml(){if(!active||active.status!=="open"||!reqCounters.length)return "";
+  return reqCounters.map(c=>`<div class="counter-card"><div style="display:flex;gap:12px;align-items:center"><div class="avatar md">${avatarHtml(c._p)}</div>
+    <div><b>${esc(t("counterFrom",{name:c._p.first_name,p:money(c.amount)}))}</b><div class="small muted">${esc(t("counterFromSub",{p:money(active.offer_amount)}))}${Number(c._p.helps_given)?" · "+esc(t("helpsCount2",{n:c._p.helps_given})):""}</div></div></div>
+    <div class="row2"><button class="btn ghost slim" data-cdecl="${c.id}">${esc(t("declineCounter"))}</button><button class="btn slim" data-cacc="${c.id}">${esc(t("acceptCounter"))}</button></div></div>`).join("");}
+async function respondCounter(id,acc){
+  try{const {data,error}=await sb.rpc("respond_counter_offer",{p_id:id,p_accept:acc});if(error)throw error;
+    const c=reqCounters.find(x=>x.id===id);reqCounters=reqCounters.filter(x=>x.id!==id);
+    if(acc){const row=Array.isArray(data)?data[0]:data;if(row)active.offer_amount=row.amount;toast(t("counterAcceptedReq",{name:c&&c._p.first_name||""}));}
+    renderActive();}catch(e){toast(authError(e),"err");}}
 
 /* ---------- install ---------- */
 let installEvt=null;
@@ -557,7 +896,7 @@ function wire(){
     if(error){toast(t("tryAgain"),"err");return;}profile=data;renderUser();hideSheet();toast(t("saved"));};
   $("#mi-history").onclick=()=>{hideSheet();go("history");};
   $("#tile-history").onclick=()=>go("history");
-  $("#tile-helper").onclick=()=>toast(t("helperSoon"));
+  $("#tile-helper").onclick=openHelperSetup;
   $("#mi-install").onclick=openInstall;
   $("#btn-install-now").onclick=async()=>{if(!installEvt)return;installEvt.prompt();installEvt=null;hideSheet();};
   $("#btn-signout").onclick=signOut;
@@ -570,8 +909,16 @@ function wire(){
   $("#price").addEventListener("blur",()=>{if(priceVal<1){priceFree=true;priceVal=selType&&selType.price||20;}renderPrice();});
   $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
   $("#btn-send").onclick=sendRequest;
+  $("#btn-hp-save").onclick=saveHelper;
+  $("#avail-switch").onchange=e=>setAvailable(e.target.checked);
+  $("#ct-minus").onclick=()=>{ctVal=Math.max(5,(Number($("#ct-price").value)||ctVal)-5);$("#ct-price").value=ctVal;};
+  $("#ct-plus").onclick=()=>{ctVal=Math.min(500,(Number($("#ct-price").value)||ctVal)+5);$("#ct-price").value=ctVal;};
+  $("#ct-price").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,3);ctVal=Number(e.target.value)||ctVal;});
+  $("#btn-ct-send").onclick=sendCounter;
+  $("#act-helper").addEventListener("click",e=>{const acc=e.target.closest("[data-cacc]"),dec=e.target.closest("[data-cdecl]");
+    if(acc)respondCounter(acc.dataset.cacc,true);if(dec)respondCounter(dec.dataset.cdecl,false);});
   $("#btn-cancel-confirm").onclick=confirmCancel;
-  $("#btn-locate").onclick=()=>{if(active)fitActive();else if(myPos)flyTo(myPos,15);else startLocation();};
+  $("#btn-locate").onclick=()=>{if(job)drawJobPin();else if(active)fitActive();else if(myPos)flyTo(myPos,15);else startLocation();};
   document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(confirmResolve)settleConfirm(false);else hideSheet();}});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&active)pollActive();});
   const qs=new URLSearchParams(location.search);if(qs.get("anywhere")==="1")lsSet("anywhere","1");if(qs.get("anywhere")==="0")lsSet("anywhere","0");

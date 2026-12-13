@@ -48,6 +48,14 @@
       <h1 id="home-title"></h1>
     </div>
     <div class="availability" id="availability"><span class="dot"></span><span class="txt" id="availability-txt"></span></div>
+    <div class="avail-card hidden" id="avail-card">
+      <div class="avail-row">
+        <div class="t"><b data-t="availTitle"></b><span id="avail-sub"></span></div>
+        <label class="toggle big"><input type="checkbox" id="avail-switch" aria-label="Available to help"></label>
+      </div>
+      <div class="chips dur hidden" id="avail-dur"></div>
+    </div>
+    <div class="reqs hidden" id="reqs"><div class="reqs-head"><span class="eyebrow" data-t="nearbyRequests"></span><span class="tiny faint" id="reqs-count"></span></div><div id="req-list"></div></div>
     <div class="waitlist hidden" id="waitlist">
       <p id="waitlist-txt"></p>
       <button class="btn slim" id="btn-waitlist"></button>
@@ -99,6 +107,45 @@
     <ol class="timeline" id="timeline"></ol>
     <div id="act-actions" class="row2"></div>
     <div id="act-info"></div>
+  </section>
+
+  <!-- helper profile setup -->
+  <section class="view hidden" id="v-helper">
+    <div class="view-head">
+      <button class="back" data-back aria-label="Back" data-ic="back"></button>
+      <div class="t"><span class="eyebrow" data-t="helperEyebrow"></span><h2 data-t="helperTitle"></h2></div>
+    </div>
+    <p class="muted small" data-t="helperIntro"></p>
+    <div class="field"><label data-t="yourCarReq"></label>
+      <input class="input" id="hp-make" maxlength="60" autocomplete="off">
+      <div class="row2"><input class="input" id="hp-colour" maxlength="30" autocomplete="off"><input class="input" id="hp-plate" maxlength="12" autocomplete="off" style="text-transform:uppercase"></div>
+      <span class="tiny faint" data-t="plateNote"></span></div>
+    <div class="field"><label data-t="canHelpWith"></label><div class="chips" id="hp-types"></div></div>
+    <div class="field"><label data-t="gearCarry"></label><div class="chips" id="hp-gear"></div></div>
+    <label class="toggle"><input type="checkbox" id="hp-free"><span data-t="helpFree"></span></label>
+    <label class="check"><input type="checkbox" id="hp-confirm"><span data-t="licenceCheck"></span></label>
+    <button class="btn" id="btn-hp-save"><span data-t="saveHelper"></span></button>
+    <div class="status hidden" id="hp-status" role="status"></div>
+  </section>
+
+  <!-- a request, seen by a helper -->
+  <section class="view hidden" id="v-offer">
+    <div class="view-head">
+      <button class="back" data-back aria-label="Back" data-ic="back"></button>
+      <div class="t"><span class="eyebrow" id="of-eyebrow"></span><h2 id="of-title"></h2></div>
+    </div>
+    <div id="of-body"></div>
+    <div id="of-actions"></div>
+  </section>
+
+  <!-- a job, for the helper -->
+  <section class="view hidden" id="v-job">
+    <div class="state-hero" id="job-hero"></div>
+    <div id="job-gear"></div>
+    <div id="job-person"></div>
+    <ol class="timeline" id="job-timeline"></ol>
+    <div id="job-actions" class="stack-s"></div>
+    <div id="job-info"></div>
   </section>
 
   <!-- history -->
@@ -229,6 +276,23 @@
     <div class="status hidden" id="reset-status" role="status"></div>
   </div>
 </section>
+
+<aside class="sheet" id="sh-nav" aria-label="Navigate">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="navigateWith"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="menu-list" id="nav-list"></div>
+</aside>
+
+<aside class="sheet" id="sh-counter" aria-label="Counter-offer">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="counterTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="muted small" id="counter-text"></p>
+  <div class="price"><div class="price-row">
+    <button class="step" id="ct-minus" aria-label="Lower">−</button>
+    <div class="amount"><span>$</span><input id="ct-price" inputmode="numeric" maxlength="3" aria-label="Counter-offer in dollars"></div>
+    <button class="step" id="ct-plus" aria-label="Raise">+</button></div></div>
+  <button class="btn" id="btn-ct-send"><span data-t="sendCounter"></span></button>
+</aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
