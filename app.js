@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.2";
+const APP_VERSION="2.0-s5.3";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -112,7 +112,7 @@ function toast(msg,kind){const el=$("#toast");el.textContent=msg;el.classList.to
 let openSheet=null;
 function showSheet(id){if(openSheet&&openSheet!==id)hideSheet(true);
   openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");}
-function hideSheet(keepScrim){if(!openSheet)return;$("#"+openSheet).classList.remove("on");openSheet=null;
+function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();}$("#"+openSheet).classList.remove("on");openSheet=null;
   if(!keepScrim)$("#scrim").classList.remove("on");}
 let confirmResolve=null;
 function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
@@ -776,14 +776,13 @@ async function pollRequests(){if(!helperState.on||job||active)return;
       .filter(r=>r._age>=GEAR_FIRST_MS||(!r._miss.length&&(r._type.id==="other"||types.includes(r._type.id))));
     rows.sort((a,b)=>(free&&Number(a.offer_amount)<=0?-1:0)-(free&&Number(b.offer_amount)<=0?-1:0)||a._km-b._km);
     const fresh=rows.filter(r=>!seenReqs.has(r.id));
-    if(fresh.length&&seenReqs.size+openReqs.length>0)chime();
     if(fresh.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
       try{new Notification(fresh[0]._type.db+" · "+money(fresh[0].offer_amount),{body:t("reqKm",{km:fresh[0]._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+fresh[0].id});}catch(e){}}
     rows.forEach(r=>r._new=!seenReqs.has(r.id)&&seenReqs.size>0);
     openReqs=rows;rows.forEach(r=>seenReqs.add(r.id));
     if(seenReqs.size===0)seenReqs.add("_init");
     drawReqMarkers();renderReqs();
-    if(fresh.length&&seenInit)showIncoming2(fresh[0]);
+    if(fresh.length&&seenInit&&!showIncoming2(fresh[0]))chime();
     if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
     seenInit=true;
     if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)&&!counterRow){toast(t("taken"));go("home");}
@@ -797,25 +796,53 @@ async function checkLateAccepts(){if(job||active||!helperState.on)return;
     chime();toast(t("counterAcceptedLate",{p:money(c.amount)}));await acceptRequest(c.request_id);}catch(e){}}
 const lateTried=new Set();
 /* ---------- a new request pops up as a card (with sound), not only in the list ---------- */
-let incReq=null,seenInit=false;
-function showIncoming2(r){if(job||active||!helperState.on)return;
-  if(openSheet&&openSheet!=="sh-incoming")return;        /* don't cover a sheet you're using; it's still in the list */
-  if(!["home","history","helper"].includes(view))return;
+let incReq=null,seenInit=false;const skippedReqs=new Set();
+function showIncoming2(r){if(job||active||!helperState.on)return false;
+  if(openSheet&&openSheet!=="sh-incoming")return false;        /* don't cover a sheet you're using; it's still in the list */
+  if(!["home","history","helper"].includes(view))return false;
   incReq=r;const ht=r._type;
+  const p=r._person;
   $("#inc-body").innerHTML=`<div class="inc-card"><span class="ic">${IC[ht.ic]}</span><div class="t"><b>${esc(r.help_type)}</b>
       <span>${esc(t("incAway",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}))}</span></div>
       <b class="p">${esc(Number(r.offer_amount)>0?money(r.offer_amount):t("freeBadge"))}</b></div>
-    ${r._miss.length?`<div class="warn">${IC.info}<span><b>${esc(t("gearWarnTitle"))}</b>${esc(t("gearWarnText",{gear:gearText(r._miss)}))}</span></div>`:""}
+    <div class="inc-meta"><span class="area-key"><i></i>${esc(t("incArea"))}</span>${r._miss.length?`<span class="pill amber">${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}</div>
     ${r.note?`<p class="inc-note">“${esc(r.note)}”</p>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
-  showSheet("sh-incoming");setTimeout(chime,700);
-  if(map)flyTo([Number(r.approx_lng),Number(r.approx_lat)],14);}
+  showSheet("sh-incoming");$("#scrim").classList.remove("on");   /* keep the map clear so you can see where it is */
+  playAlert();drawReqArea(r);return true;}
+/* approximate area of the request: the server only shares a rounded location (about 1 km), so show a shaded circle */
+function circleCoords(c,km){const pts=[],n=48,dLat=km/111.32,dLng=km/(111.32*Math.cos(c[1]*Math.PI/180));
+  for(let i=0;i<=n;i++){const a=i/n*2*Math.PI;pts.push([c[0]+dLng*Math.cos(a),c[1]+dLat*Math.sin(a)]);}return pts;}
+function drawReqArea(r){if(!map||!mapReady)return;const c=[Number(r.approx_lng),Number(r.approx_lat)];const id="rm-area";
+  try{const data={type:"Feature",geometry:{type:"Polygon",coordinates:[circleCoords(c,0.8)]}};
+    if(map.getSource(id))map.getSource(id).setData(data);
+    else{map.addSource(id,{type:"geojson",data});
+      map.addLayer({id:id+"-fill",type:"fill",source:id,paint:{"fill-color":"#ffb21a","fill-opacity":.2}});
+      map.addLayer({id:id+"-line",type:"line",source:id,paint:{"line-color":"#ffb21a","line-width":2.5,"line-dasharray":[2,1.5]}});}
+    const b=new maplibregl.LngLatBounds(c,c);circleCoords(c,0.8).forEach(p=>b.extend(p));if(myPos)b.extend(myPos);
+    /* measure the card's real height (it is still sliding up, so its position isn't final yet) */
+    requestAnimationFrame(()=>{const shH=$("#sh-incoming").offsetHeight;
+      const pad=window.innerWidth>=760?{left:470,right:440,top:90,bottom:60}:{top:90,bottom:Math.min(window.innerHeight-200,shH+20),left:40,right:40};
+      map.fitBounds(b,{padding:pad,maxZoom:15,duration:800});});
+  }catch(e){}}
+function clearReqArea(){if(!map)return;try{["rm-area-line","rm-area-fill"].forEach(l=>{if(map.getLayer(l))map.removeLayer(l);});if(map.getSource("rm-area"))map.removeSource("rm-area");}catch(e){}}
+/* a proper alert for a new request: a rising three-note tone, three times, stops when you act on it */
+let alertTimer=null;
+function alertTone(){if(lsGet("sounds","1")!=="1")return;
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
+    const now=audioCtx.currentTime;[[784,0],[988,.14],[1319,.28]].forEach(([f,d])=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(0.45,now+d+.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+d+.42);o.connect(g).connect(audioCtx.destination);o.start(now+d);o.stop(now+d+.45);});}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}}
+function playAlert(){stopAlert();let n=0;alertTone();alertTimer=setInterval(()=>{if(++n>=3||openSheet!=="sh-incoming"){stopAlert();return;}alertTone();},1600);}
+function stopAlert(){clearInterval(alertTimer);alertTimer=null;}
 function renderReqs(){const box=$("#reqs");const show=isHelper()&&helperState.on&&!active&&!job;
   box.classList.toggle("hidden",!show);if(!show)return;
   $("#reqs-count").textContent=openReqs.length?String(openReqs.length):"";
   $("#req-list").innerHTML=openReqs.length?openReqs.map(r=>`<button class="req${r._new?" new":""}" data-id="${r.id}">
       <span class="ic">${IC[r._type.ic]}</span>
-      <span class="t"><b>${esc(r.help_type)}${Number(r.offer_amount)<=0?`<span class="pill green">${esc(t("freeBadge"))}</span>`:""}${r._miss.length?`<span class="pill amber">${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}</b>
+      <span class="t"><b>${esc(r.help_type)}${Number(r.offer_amount)<=0?`<span class="pill green">${esc(t("freeBadge"))}</span>`:""}${r._miss.length?`<span class="pill amber">${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span>`:""}${skippedReqs.has(r.id)?`<span class="pill">${esc(t("skippedBadge"))}</span>`:""}</b>
       <span>${esc(t("reqKm",{km:r._km.toFixed(1)}))} · ${esc(ago(r.reopened_at||r.created_at))}${r.note?" · "+esc(r.note):""}</span></span>
       <span class="p">${esc(money(r.offer_amount))}</span></button>`).join("")
     :`<p class="small muted" style="padding:6px 2px">${esc(t("noRequests"))}</p>`;
@@ -1458,7 +1485,7 @@ function wire(){
   $("#act-contact").addEventListener("click",onContact);$("#job-contact").addEventListener("click",onContact);
   const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
   $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
-  $("#inc-later").onclick=()=>{hideSheet();incReq=null;};
+  $("#inc-later").onclick=()=>{if(incReq)skippedReqs.add(incReq.id);hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
   $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(id)openOffer(id);};
   $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;const b=$("#inc-accept");b.disabled=true;
     selReq=r;hideSheet();incReq=null;try{await acceptRequest(r.id);}finally{b.disabled=false;}};

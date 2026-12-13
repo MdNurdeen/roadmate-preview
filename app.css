@@ -537,3 +537,13 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 /* profile button on the map: solid card with an amber ring, so it never blends into the map */
 #btn-menu{width:44px;height:44px;border-radius:14px;background:var(--card);border:2px solid var(--amber);box-shadow:var(--sh-2),0 0 0 3px var(--card);color:var(--text);font-weight:650}
 #btn-menu img{border-radius:11px}
+#sh-incoming{gap:10px;padding-bottom:calc(14px + var(--safe-b))}
+#sh-incoming .grab{margin-bottom:2px}
+.inc-card{box-shadow:0 8px 24px -12px rgba(255,178,26,.55);animation:incIn .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes incIn{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}
+.inc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.area-key{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--text-2)}
+.area-key i{width:14px;height:14px;border-radius:50%;background:rgba(255,178,26,.25);border:2px dashed var(--amber)}
+.inc-note{padding:10px 12px;border-radius:var(--r-md);background:var(--card-2)}
+#sh-incoming .row2 .btn{min-height:42px;font-size:15px}
+#sh-incoming #inc-accept{min-height:52px;font-size:16.5px}
