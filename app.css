@@ -647,7 +647,7 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .counter-card.agreed .spin{margin-left:auto;color:var(--green)}
 
 /* "It's done": hard to miss (Noor) */
-.btn.done-big{background:var(--green);color:#fff;font-size:17px;font-weight:700;min-height:58px;gap:10px;box-shadow:0 6px 18px rgba(20,147,90,.35);margin-bottom:10px;width:100%}
+.btn.done-big{background:var(--green);color:#fff;font-size:17px;font-weight:700;min-height:58px;gap:10px;box-shadow:none;margin-bottom:10px;width:100%}
 .btn.done-big svg{width:22px;height:22px}
 #act-done:empty,#act-donebtn:empty{display:none}
 
