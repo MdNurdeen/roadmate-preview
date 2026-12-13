@@ -237,15 +237,19 @@ end $$;
 revoke all on function public.respond_counter_offer(uuid, boolean) from public, anon;
 grant execute on function public.respond_counter_offer(uuid, boolean) to authenticated;
 
--- Helper can take back a counter-offer that hasn't been accepted (pending or declined).
+-- Helper can take back a counter-offer (pending or declined), or pass on an accepted price before taking the job.
 create or replace function public.withdraw_counter_offer(p_id uuid)
 returns public.counter_offers
 language plpgsql security definer set search_path = public as $$
 declare c public.counter_offers;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
+  -- an accepted price can also be passed on (the helper decides after the requester agrees),
+  -- as long as the helper hasn't taken the job yet
   update public.counter_offers set status = 'withdrawn', responded_at = now()
-   where id = p_id and helper_id = auth.uid() and status in ('pending','declined')
+   where id = p_id and helper_id = auth.uid()
+     and (status in ('pending','declined')
+          or (status = 'accepted' and exists (select 1 from public.help_requests h where h.id = request_id and h.status = 'open')))
    returning * into c;
   if not found then raise exception 'This counter-offer can no longer be withdrawn.'; end if;
   return c;

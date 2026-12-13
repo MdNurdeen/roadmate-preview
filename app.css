@@ -553,7 +553,7 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
   box-shadow:var(--sh-2);font-weight:620;font-size:15px;color:var(--text)}
 .offers-btn .ic{width:22px;height:22px;color:var(--amber-text)}.offers-btn .ic svg{width:22px;height:22px}
 .offers-btn .cnt{font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--amber);color:var(--on-amber);font-size:12.5px;font-weight:700;display:grid;place-items:center}
-@media (max-width:759px){.topbar.offers-on .brand-pill{display:none}}
+.topbar .brand-pill{display:none}   /* Noor: no logo on the map, the Offers button takes that corner when there are offers */
 .offers-list{display:flex;flex-direction:column;gap:8px}
 #sh-offers{display:flex;flex-direction:column;gap:12px}
 
@@ -639,3 +639,9 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .main-menu .go svg{width:18px;height:18px;transform:rotate(180deg);color:var(--text-3)}
 #sh-menu .menu-user{cursor:pointer}
 #sh-myprofile .sheet-head h2,#sh-safetymenu .sheet-head h2,#sh-settings .sheet-head h2{flex:1;margin:0;font-size:19px}
+/* helper: the requester agreed to my price, now I decide */
+.agreed-card{display:flex;gap:12px;align-items:flex-start;padding:14px;margin-bottom:12px;border-radius:var(--r-md);background:var(--green-soft);border:1px solid var(--green)}
+.agreed-card>svg{width:22px;height:22px;color:var(--green);flex:none;margin-top:2px}
+.agreed-card b{display:block;font-size:16px;font-weight:650}.agreed-card span{display:block;font-size:13.5px;color:var(--text-2);margin-top:2px}
+.counter-card.agreed{border-color:var(--green);background:var(--green-soft)}
+.counter-card.agreed .spin{margin-left:auto;color:var(--green)}

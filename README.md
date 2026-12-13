@@ -40,3 +40,8 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
    - The Available switch asks "for how long?" only when you turn it on.
    - Home: Get help sits under the greeting. "No helpers" shows only after you tap Get help. Your request count moved to My profile.
    - The menu is split into My profile, Safety and Settings.
+7. Price agreed, then the helper decides (2.0-s5.7)
+   - When the person who asked for help accepts a helper's counter-offer, the helper gets an alert: "{name} agreed to $X", then "Take the job" or "Pass". The job no longer starts automatically. If the helper passes, the requester is told and the request stays open to other helpers.
+   - The Available switch turns on straight away, using your last duration. The hour choices show for a few seconds so you can change it.
+   - The RoadMate logo is gone from the map. The Offers button uses that corner.
+   - supabase-v2.sql: a helper can now withdraw an accepted counter-offer (pass) while the request is still open.

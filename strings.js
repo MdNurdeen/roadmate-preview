@@ -125,8 +125,10 @@ window.STRINGS={en:{
   helperCancelled2:"You stopped helping. The request is open for others again.",
   requesterCancelledJob:"{name} cancelled the request.",jobResolved:"Job done. Thanks for helping!",
   counterFrom:"{name} offers to help for {p}",counterFromSub:"Counter-offer to your {p}",acceptCounter:"Accept",declineCounter:"Decline",
-  declinedOffers:"OFFERS YOU DECLINED",declinedOffersSub:"Changed your mind? You can still accept one.",withdrawDeclined:"Withdraw my {p} offer",counterAcceptedLate:"Your {p} counter-offer was accepted. Matching you now…",
-  counterAcceptedReq:"Accepted. {name} is being matched with you.",mayNeed:"May need to pick up {gear}",
+  declinedOffers:"OFFERS YOU DECLINED",declinedOffersSub:"Changed your mind? You can still accept one.",withdrawDeclined:"Withdraw my {p} offer",priceAgreedTitle:"{name} agreed to {p}",priceAgreedSub:"Take the job now, or pass if you can't make it anymore.",takeJobFor:"Take the job · {p}",passJob:"Pass",passedJob:"You passed. They'll know.",
+  waitConfirm:"{name} is confirming the job at {p}…",waitConfirmSub:"You agreed to their price. They have to confirm they're still coming.",helperPassed:"{name} can't make it. Your request is still open to other helpers.",
+  counterAcceptedLate:"Your {p} counter-offer was accepted. Matching you now…",
+  counterAcceptedReq:"Price agreed. Waiting for {name} to confirm.",mayNeed:"May need to pick up {gear}",
   helpsCount2:"{n} helps",
   /* Stage 3: chat */
   chat:"Chat",call:"Call",safety:"Safety",chatWith:"Chat with {name}",chatPh:"Message…",send:"Send",

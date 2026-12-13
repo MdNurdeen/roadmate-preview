@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.6";
+const APP_VERSION="2.0-s5.7";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -708,17 +708,17 @@ async function loadShift(){if(!isHelper())return;
       helperState={on:true,until:data.expires_at,forever:lsGet("forever:"+user.id)==="1"};startHelperLoops();}
   }catch(e){}
   renderHome();}
-let availPicking=false;
+let availPicking=false,availPickT=null;
 function renderAvail(){const card=$("#avail-card");const on=helperState.on;
   card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
   $("#avail-switch").checked=on;
   $("#avail-sub").textContent=on?(helperState.forever?t("availOnUntil"):t("availOn",{t:new Date(helperState.until).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})):t("availOff");
-  /* the hour choices only appear when you switch it on, then picking one starts it */
-  if(on)availPicking=false;
-  const dur=$("#avail-dur");dur.classList.toggle("hidden",on||!availPicking);card.classList.toggle("picking",availPicking&&!on);
-  if(availPicking&&!on){$("#avail-switch").checked=true;$("#avail-sub").textContent=t("availHowLong");}
-  dur.innerHTML=[["1","dur1"],["4","dur4"],["8","dur8"],["0","durOff"]].map(([v,k])=>`<button class="chip" data-d="${v}">${esc(t(k))}</button>`).join("");
-  $$("#avail-dur .chip").forEach(b=>b.onclick=()=>{durPick=b.dataset.d;lsSet("dur",durPick);availPicking=false;setAvailable(true);});
+  /* switching on starts it right away (last duration you used); the hour choices then show for a few seconds so you can change it */
+  if(!on)availPicking=false;
+  const dur=$("#avail-dur");dur.classList.toggle("hidden",!(on&&availPicking));card.classList.toggle("picking",on&&availPicking);
+  dur.innerHTML=[["1","dur1"],["4","dur4"],["8","dur8"],["0","durOff"]].map(([v,k])=>`<button class="chip${v===durPick?" on":""}" data-d="${v}">${esc(t(k))}</button>`).join("");
+  $$("#avail-dur .chip").forEach(b=>b.onclick=()=>{if(b.dataset.d===durPick){availPicking=false;renderAvail();updateLocateFab();return;}
+    durPick=b.dataset.d;lsSet("dur",durPick);setAvailable(true);});
   $("#tile-helper").querySelector(".v").textContent=isHelper()?t("tileHelperOn"):t("tileHelperV");}
 async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
   try{
@@ -801,7 +801,12 @@ async function checkLateAccepts(){if(job||active||!helperState.on)return;
   try{const {data}=await sb.from("counter_offers").select("*").eq("helper_id",user.id).eq("status","accepted")
       .gt("responded_at",new Date(Date.now()-600000).toISOString()).limit(1);
     const c=data&&data[0];if(!c||lateTried.has(c.id))return;lateTried.add(c.id);
-    chime();toast(t("counterAcceptedLate",{p:money(c.amount)}));await acceptRequest(c.request_id);}catch(e){}}
+    if(view==="offer")return;
+    let r=openReqs.find(x=>x.id===c.request_id);
+    if(!r){const {data:rs}=await sb.from("open_requests_approx").select("*").eq("id",c.request_id).limit(1);const x=rs&&rs[0];if(!x)return;
+      const ht=typeFor(x.help_type);r={...x,_type:ht,_km:distKm(myPos||HALIFAX,[Number(x.approx_lng),Number(x.approx_lat)]),_miss:missingGear(ht.id,myGear()),_age:0};openReqs.push(r);}
+    if(openSheet)hideSheet();await openOffer(r.id);
+    playAlert(()=>view==="offer"&&counterRow&&counterRow.status==="accepted");}catch(e){}}
 const lateTried=new Set();
 /* ---------- a new request pops up as a card (with sound), not only in the list ---------- */
 let incReq=null,seenInit=false;const skippedReqs=new Set();
@@ -875,9 +880,10 @@ function alertTone(){try{navigator.vibrate&&navigator.vibrate([180,60,180,60,300
       if(pr&&pr.catch)pr.catch(()=>alertWebAudio());return;}catch(e){}}
   alertWebAudio();}
 /* ring until answered: while the request card is up (or, if it couldn't be shown, a few times) */
-function playAlert(untilCard){stopAlert();alertStart=Date.now();alertTone();
-  alertTimer=setInterval(()=>{const up=openSheet==="sh-incoming";
-    if((untilCard!==false&&!up)||Date.now()-alertStart>(up?120000:6000)){stopAlert();return;}alertTone();},1800);}
+function playAlert(keep){stopAlert();alertStart=Date.now();alertTone();
+  const still=typeof keep==="function"?keep:keep===false?()=>false:()=>openSheet==="sh-incoming";
+  alertTimer=setInterval(()=>{const up=still();
+    if(Date.now()-alertStart>(up?120000:6000)){stopAlert();return;}alertTone();},1800);}
 function stopAlert(){clearInterval(alertTimer);alertTimer=null;}
 /* offers live behind the Offers button at the top (not on the home card) */
 function renderReqs(){const show=isHelper()&&helperState.on&&!active&&!job;
@@ -904,7 +910,8 @@ async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)retur
     selReq._person=data||{first_name:"Someone"};}catch(e){selReq._person={first_name:"Someone"};}
   try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",id).eq("helper_id",user.id).maybeSingle();
     if(error&&isMissingColumn(error))sqlV2=false;else if(!error)sqlV2=true;
-    counterRow=data||null;if(counterRow&&(counterRow.status==="pending"||counterRow.status==="declined"))startCounterPoll();}catch(e){}
+    counterRow=data||null;if(counterRow&&counterRow.status==="accepted")selReq.offer_amount=counterRow.amount;
+    if(counterRow&&["pending","declined","accepted"].includes(counterRow.status))startCounterPoll();}catch(e){}
   renderOffer();}
 function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
   $("#of-eyebrow").textContent=t("ofEyebrow2");
@@ -921,7 +928,9 @@ function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._pe
     <div class="oo-line a">${IC.lock}<span>${esc(t("areaOnly"))}</span></div></div>`;
   $("#of-body").innerHTML=body;
   const name=p.first_name||"";let acts="";
-  if(counterRow&&counterRow.status==="pending")acts=`<div class="counter-card"><span>${esc(t("counterWaiting",{name,p:money(counterRow.amount)}))}</span><button class="btn ghost slim" id="of-withdraw">${esc(t("withdraw"))}</button></div>`;
+  if(counterRow&&counterRow.status==="accepted")acts=`<div class="agreed-card">${IC.check||""}<div><b>${esc(t("priceAgreedTitle",{name,p:money(counterRow.amount)}))}</b><span>${esc(t("priceAgreedSub"))}</span></div></div>
+    <div class="stack-s"><button class="btn" id="of-accept">${esc(t("takeJobFor",{p:money(counterRow.amount)}))}</button><button class="btn ghost" id="of-pass">${esc(t("passJob"))}</button></div>`;
+  else if(counterRow&&counterRow.status==="pending")acts=`<div class="counter-card"><span>${esc(t("counterWaiting",{name,p:money(counterRow.amount)}))}</span><button class="btn ghost slim" id="of-withdraw">${esc(t("withdraw"))}</button></div>`;
   else{
     if(counterRow&&counterRow.status==="declined")acts+=`<div class="warn red" style="margin-bottom:10px">${IC.info}<span>${esc(t("counterDeclined",{name,p:money(r.offer_amount)}))}</span></div>`;
     acts+=`<div class="stack-s"><button class="btn" id="of-accept">${esc(Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree"))}</button>`;
@@ -932,6 +941,7 @@ function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._pe
   if($("#of-accept"))$("#of-accept").onclick=()=>acceptRequest(r.id);
   if($("#of-counter"))$("#of-counter").onclick=openCounter;
   if($("#of-withdraw"))$("#of-withdraw").onclick=withdrawCounter;
+  if($("#of-pass"))$("#of-pass").onclick=passAgreed;
   updateLocateFab();}
 let ctVal=0;
 function openCounter(){const r=selReq;ctVal=Math.max(5,Math.round((Number(r.offer_amount)||15)/5)*5+5);
@@ -944,6 +954,10 @@ async function sendCounter(){const r=selReq;const amt=Math.max(1,Math.min(1000,N
     counterRow=Array.isArray(data)?data[0]:data;hideSheet();toast(t("counterSent",{name:(r._person&&r._person.first_name)||""}));
     startCounterPoll();renderOffer();
   }catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
+/* the requester agreed to my price but I no longer want it: tell them (they stay open to other helpers) */
+async function passAgreed(){stopAlert();const c=counterRow;
+  try{if(c)await sb.rpc("withdraw_counter_offer",{p_id:c.id});}catch(e){}
+  clearInterval(counterPoll);counterRow=null;toast(t("passedJob"));go("home");}
 async function withdrawCounter(){if(!counterRow)return;
   try{await sb.rpc("withdraw_counter_offer",{p_id:counterRow.id});}catch(e){}
   clearInterval(counterPoll);counterRow={...counterRow,status:"withdrawn"};renderOffer();}
@@ -951,9 +965,9 @@ function startCounterPoll(){clearInterval(counterPoll);counterPoll=setInterval(a
   if(!counterRow){clearInterval(counterPoll);return;}
   try{const {data}=await sb.from("counter_offers").select("*").eq("id",counterRow.id).maybeSingle();if(!data)return;
     const was=counterRow.status;counterRow=data;
-    if(data.status!=="pending"&&data.status!=="declined")clearInterval(counterPoll);
-    if(data.status==="accepted"&&was!=="accepted"){chime();toast(t("counterAccepted",{name:(selReq&&selReq._person&&selReq._person.first_name)||"",p:money(data.amount)}));
-      await acceptRequest(data.request_id);return;}
+    if(!["pending","declined","accepted"].includes(data.status))clearInterval(counterPoll);
+    if(data.status==="accepted"&&was!=="accepted"){lateTried.add(data.id);if(selReq)selReq.offer_amount=data.amount;
+      playAlert(()=>view==="offer"&&counterRow&&counterRow.status==="accepted");renderOffer();return;}
     if(data.status==="declined"&&was==="pending"){chime();if(selReq)selReq.offer_amount=selReq.offer_amount;}
     if(data.status==="expired"){toast(t("taken"));go("home");return;}
     renderOffer();}catch(e){}},3000);}
@@ -1051,16 +1065,21 @@ function openNav(){const d=jobDest();if(!d)return;const ll=d[1]+","+d[0];
 
 /* ---------- requester side: counter-offers on my request ---------- */
 async function pollCounters(){if(!active||active.status!=="open"||sqlV2===false)return;
-  try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",active.id).in("status",["pending","declined"]).order("created_at");
+  try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",active.id).in("status",["pending","declined","accepted"]).order("created_at");
     if(error){if(isMissingColumn(error)||/relation|does not exist|PGRST205/i.test(error.message||""))sqlV2=false;return;}
     sqlV2=true;const ids=new Set(reqCounters.map(c=>c.id));const rows=data||[];
     const need=rows.filter(c=>!c._p).map(c=>c.helper_id);
     if(need.length){const {data:ps}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").in("id",need);
       rows.forEach(c=>c._p=(ps||[]).find(p=>p.id===c.helper_id)||{first_name:"A helper"});}
     if(rows.some(c=>!ids.has(c.id)&&c.status==="pending"))chime();
+    const gone=reqCounters.find(c=>c.status==="accepted"&&!rows.find(x=>x.id===c.id));
+    if(gone)toast(t("helperPassed",{name:gone._p&&gone._p.first_name||""}));
     reqCounters=rows;renderActive();}catch(e){}}
 function countersHtml(){if(!active||active.status!=="open"||!reqCounters.length)return "";
-  const pend=reqCounters.filter(c=>c.status!=="declined"),decl=reqCounters.filter(c=>c.status==="declined");
+  const agreed=reqCounters.find(c=>c.status==="accepted");
+  if(agreed)return `<div class="counter-card agreed"><div style="display:flex;gap:12px;align-items:center"><div class="avatar md">${avatarHtml(agreed._p)}</div>
+    <div><b>${esc(t("waitConfirm",{name:agreed._p.first_name||"",p:money(agreed.amount)}))}</b><div class="small muted">${esc(t("waitConfirmSub"))}</div></div><span class="spin dark"></span></div></div>`;
+  const pend=reqCounters.filter(c=>c.status==="pending"),decl=reqCounters.filter(c=>c.status==="declined");
   return pend.map(c=>`<div class="counter-card"><div style="display:flex;gap:12px;align-items:center"><div class="avatar md">${avatarHtml(c._p)}</div>
     <div><b>${esc(t("counterFrom",{name:c._p.first_name,p:money(c.amount)}))}</b><div class="small muted">${esc(t("counterFromSub",{p:money(active.offer_amount)}))}${Number(c._p.helps_given)?" · "+esc(t("helpsCount2",{n:c._p.helps_given})):""}</div></div></div>
     <div class="row2"><button class="btn ghost slim" data-cdecl="${c.id}">${esc(t("declineCounter"))}</button><button class="btn slim" data-cacc="${c.id}">${esc(t("acceptCounter"))}</button></div></div>`).join("")
@@ -1070,7 +1089,7 @@ function countersHtml(){if(!active||active.status!=="open"||!reqCounters.length)
 async function respondCounter(id,acc){
   try{const {data,error}=await sb.rpc("respond_counter_offer",{p_id:id,p_accept:acc});if(error)throw error;
     const c=reqCounters.find(x=>x.id===id);
-    reqCounters=acc?[]:reqCounters.map(x=>x.id===id?{...x,status:"declined"}:x);
+    reqCounters=acc?reqCounters.filter(x=>x.id===id).map(x=>({...x,status:"accepted"})):reqCounters.map(x=>x.id===id?{...x,status:"declined"}:x);
     if(acc){const row=Array.isArray(data)?data[0]:data;if(row)active.offer_amount=row.amount;toast(t("counterAcceptedReq",{name:c&&c._p.first_name||""}));}
     renderActive();}catch(e){toast(authError(e),"err");}}
 
@@ -1568,8 +1587,7 @@ function wire(){
   $("#btn-send").onclick=sendRequest;
   $("#btn-hp-save").onclick=saveHelper;
   $("#avail-switch").onchange=e=>{
-    if(e.target.checked&&!helperState.on){availPicking=true;renderAvail();updateLocateFab();return;}   /* ask how long first */
-    if(!e.target.checked&&availPicking){availPicking=false;renderAvail();updateLocateFab();return;}  /* changed their mind */
+    if(e.target.checked){availPicking=true;clearTimeout(availPickT);availPickT=setTimeout(()=>{availPicking=false;renderAvail();updateLocateFab();},12000);}
     setAvailable(e.target.checked);};
   $("#ct-minus").onclick=()=>{ctVal=Math.max(5,(Number($("#ct-price").value)||ctVal)-5);$("#ct-price").value=ctVal;};
   $("#ct-plus").onclick=()=>{ctVal=Math.min(500,(Number($("#ct-price").value)||ctVal)+5);$("#ct-price").value=ctVal;};
