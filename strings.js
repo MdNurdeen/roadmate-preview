@@ -41,6 +41,8 @@ window.STRINGS={en:{
   pcYouAskedLower:"You asked for a lower price",pcTheyAskedLower:"{name} asked for a lower price",
   cpReqMsg:"Price change request: {from} → {to}. Please accept or decline in RoadMate.",cpAccMsg:"Accepted the new price: {p}.",cpDecMsg:"Declined the new price. It stays {p}.",cpWdMsg:"Withdrew my price change request.",
   cpSent:"Sent. {name} has to accept the lower price before it changes.",cpNew:"{name} wants to lower the price to {p}. Open the chat to accept or decline.",
+  cpStale:"The price already changed. Check the chat.",
+  heldForOther:"Another helper is confirming this one. Try again in a few minutes.",
   cpAccepted:"{name} accepted {p}. The price is updated.",cpDeclined:"{name} declined. The price stays {p}.",
   pcYouAsked:"You asked to change the price",pcTheyAsked:"{name} asked to change the price",pcAccept:"Accept {p}",pcDecline:"Decline",pcWithdraw:"Withdraw",
   pcWaiting:"Waiting for {name}…",pcAccepted:"Agreed. The price is now {p}.",pcDeclined:"Declined. The price stays {p}.",pcWithdrawn:"Withdrawn",pcSuperseded:"Replaced by a newer request",pcExpired:"No longer active",

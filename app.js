@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.15";
+const APP_VERSION="2.0-s5.16";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -208,8 +208,11 @@ async function signOut(){hideSheet();stopMatch();if(helperState.on)await stopAva
   user=null;profile=null;active=null;showScreen("s-auth");}
 
 /* ---------- profile + onboarding ---------- */
-async function loadProfile(){const {data,error}=await sb.from("profiles").select("*").eq("id",user.id).maybeSingle();
-  if(error)throw error;profile=data||null;return profile;}
+async function loadProfile(){let {data,error}=await sb.rpc("my_profile");
+  if(error&&isMissingFn(error))({data,error}=await sb.from("profiles").select("*").eq("id",user.id).maybeSingle());
+  if(error)throw error;profile=(Array.isArray(data)?data[0]:data)||null;return profile;}
+/* the public part of someone else's profile */
+const PUB_COLS="id,first_name,photo_data,rating,helps_given,verified,gear";
 function needsOnboarding(){return !profile||profile.terms_version!==TERMS_VERSION;}
 function showOnboarding(){const meta=(user&&user.user_metadata)||{};
   $("#onb-name").value=(profile&&profile.first_name)||String(meta.given_name||meta.full_name||meta.name||"").split(" ")[0]||"";
@@ -222,11 +225,11 @@ async function onOnboard(){const name=$("#onb-name").value.trim().split(/\s+/)[0
   try{
     if(!profile){
       /* first sign-in: create the profile row */
-      let ins=await sb.from("profiles").insert({id:user.id,first_name:name.slice(0,40),platform:"Other",vehicle:"",help_offered:[]}).select().single();
-      if(ins.error)ins=await sb.from("profiles").insert({id:user.id,first_name:name.slice(0,40),platform:"Uber",vehicle:"",help_offered:["General help"]}).select().single();
-      if(ins.error)throw ins.error;profile=ins.data;}
-    else if(profile.first_name!==name){const up=await sb.from("profiles").update({first_name:name.slice(0,40)}).eq("id",user.id).select().single();
-      if(!up.error&&up.data)profile=up.data;}
+      let ins=await sb.from("profiles").insert({id:user.id,first_name:name.slice(0,40),platform:"Other",vehicle:"",help_offered:[]});
+      if(ins.error)ins=await sb.from("profiles").insert({id:user.id,first_name:name.slice(0,40),platform:"Uber",vehicle:"",help_offered:["General help"]});
+      if(ins.error)throw ins.error;await loadProfile();if(!profile)throw new Error("profile");}
+    else if(profile.first_name!==name){const up=await sb.from("profiles").update({first_name:name.slice(0,40)}).eq("id",user.id);
+      if(!up.error)profile={...profile,first_name:name.slice(0,40)};}
     const {data,error}=await sb.rpc("accept_terms",{p_version:TERMS_VERSION});if(error)throw error;
     const row=Array.isArray(data)?data[0]:data;profile.terms_version=(row&&row.terms_version)||TERMS_VERSION;
     lsSet("age18:"+user.id,"1");enterApp();
@@ -552,7 +555,7 @@ async function pollActive(){if(!active)return;const id=active.id,was=active.stat
     if(justDoneH)doneAlert((helperProfile&&helperProfile.first_name)||t("yourHelper"),false);
   }catch(e){}}
 async function onAccepted(fresh){
-  try{const {data}=await sb.from("profiles").select("*").eq("id",active.helper_id).maybeSingle();
+  try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",active.helper_id).maybeSingle();
     helperProfile=data||{first_name:"Your helper"};}catch(e){helperProfile={first_name:"Your helper"};}
   try{const {data}=await sb.rpc("get_matched_vehicle",{p_request:active.id});helperVehicle=(Array.isArray(data)?data[0]:data)||null;}catch(e){}
   renderActive();pollHelperLoc();
@@ -716,12 +719,12 @@ async function saveHelper(){
     if(veh.error)throw veh.error;
     const helpOffered=types.map(id=>HELP_TYPES.find(h=>h.id===id).db);
     let up=await sb.from("profiles").update({is_helper:true,help_types:types,gear,free_help:free,
-      helper_confirmed_at:new Date().toISOString(),help_offered:helpOffered}).eq("id",user.id).select().single();
+      helper_confirmed_at:new Date().toISOString(),help_offered:helpOffered}).eq("id",user.id);
     let local=false;
     if(up.error&&isMissingColumn(up.error)){local=true;sqlV2=false;
-      up=await sb.from("profiles").update({help_offered:helpOffered}).eq("id",user.id).select().single();}
+      up=await sb.from("profiles").update({help_offered:helpOffered}).eq("id",user.id);}
     if(up.error)throw up.error;
-    profile=up.data;
+    await loadProfile();
     lsSet("helper:"+user.id,"1");lsSet("gear:"+user.id,JSON.stringify(gear));lsSet("types:"+user.id,JSON.stringify(types));lsSet("free:"+user.id,free?"1":"0");
     toast(local?t("helperSavedLocal"):t("helperSaved"));go("home");
   }catch(e){setStatus("#hp-status",authError(e),"err");}
@@ -940,7 +943,7 @@ function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!ma
 /* ---------- one request, seen by the helper ---------- */
 async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;
   go("offer");renderOffer();drawLink([Number(selReq.approx_lng),Number(selReq.approx_lat)],true);
-  try{const {data}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").eq("id",selReq.requester_id).maybeSingle();
+  try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",selReq.requester_id).maybeSingle();
     selReq._person=data||{first_name:"Someone"};}catch(e){selReq._person={first_name:"Someone"};}
   try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",id).eq("helper_id",user.id).maybeSingle();
     if(error&&isMissingColumn(error))sqlV2=false;else if(!error)sqlV2=true;
@@ -1008,7 +1011,9 @@ function startCounterPoll(){clearInterval(counterPoll);counterPoll=setInterval(a
 async function acceptRequest(id){const btn=$("#of-accept");if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>';}
   try{await pushPresence(true);
     const {data,error}=await sb.rpc("accept_help_request",{p_id:id});const row=Array.isArray(data)?data[0]:data;
-    if(error||!row){toast(/blocked/i.test((error&&error.message)||"")?"You can't be matched with this person.":t("taken"),"err");pollRequests();go("home");return;}
+    if(error||!row){const m=(error&&error.message)||"";
+      if(/confirming/i.test(m)){toast(t("heldForOther"),"err");return;}
+      toast(/blocked/i.test(m)?"You can't be matched with this person.":t("taken"),"err");pollRequests();go("home");return;}
     clearInterval(counterPoll);counterRow=null;startJob(row,true);
   }catch(e){toast(authError(e),"err");}
   finally{if(btn)btn.disabled=false;}}
@@ -1019,7 +1024,7 @@ async function restoreJob(){
     if(data&&data[0]){startJob(data[0],false);return true;}}catch(e){}
   return false;}
 async function startJob(row,fresh){job=row;selReq=null;reqMarkers.forEach(m=>m.remove());reqMarkers=[];drawAreas([]);
-  try{const {data}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").eq("id",row.requester_id).maybeSingle();jobPerson=data||{first_name:"Them"};}
+  try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",row.requester_id).maybeSingle();jobPerson=data||{first_name:"Them"};}
   catch(e){jobPerson={first_name:"Them"};}
   if(fresh)toast(t("accepted",{name:jobPerson.first_name}));
   go("job");drawJobPin();fetchJobRoute();
@@ -1109,7 +1114,7 @@ async function pollCounters(){if(!active||active.status!=="open"||sqlV2===false)
     if(error){if(isMissingColumn(error)||/relation|does not exist|PGRST205/i.test(error.message||""))sqlV2=false;return;}
     sqlV2=true;const ids=new Set(reqCounters.map(c=>c.id));const rows=data||[];
     const need=rows.filter(c=>!c._p).map(c=>c.helper_id);
-    if(need.length){const {data:ps}=await sb.from("profiles").select("id,first_name,photo_data,rating,helps_given").in("id",need);
+    if(need.length){const {data:ps}=await sb.from("profiles").select(PUB_COLS).in("id",need);
       rows.forEach(c=>c._p=(ps||[]).find(p=>p.id===c.helper_id)||{first_name:"A helper"});}
     if(rows.some(c=>!ids.has(c.id)&&c.status==="pending"))chime();
     const gone=reqCounters.find(c=>c.status==="accepted"&&!rows.find(x=>x.id===c.id));
@@ -1244,7 +1249,10 @@ const cpApplied=new Set();
 async function cpApply(){if(!match||match.role!=="requester")return;
   for(const c of cpList()){if(c.status!=="accepted"||c.by!==user.id||cpApplied.has(c.id))continue;cpApplied.add(c.id);
     if(lsGet("cpdone:"+c.id)==="1")continue;lsSet("cpdone:"+c.id,"1");
-    if(matchPrice()===c.to)continue;if(matchPrice()!==c.from)continue;   /* the price moved since: leave it */
+    if(matchPrice()===c.to)continue;
+    try{const {data}=await sb.from("help_requests").select("offer_amount").eq("id",match.id).maybeSingle();   /* the helper may have set it already */
+      if(data&&Number(data.offer_amount)===c.to){applyPrice(c.to);continue;}if(data&&Number(data.offer_amount)!==c.from)continue;}catch(e){}
+    if(matchPrice()!==c.from)continue;   /* the price moved since: leave it */
     try{const {error}=await sb.rpc("update_matched_price",{p_request:match.id,p_amount:c.to});if(error)throw error;applyPrice(c.to);}catch(e){toast(t("pcFailed"),"err");}}}
 /* new chat lines about a lower price: tell the person */
 function cpNotice(fresh){if(!match)return;
@@ -1255,7 +1263,12 @@ function cpNotice(fresh){if(!match)return;
     else if((x=b.match(CP_DEC)))toast(t("cpDeclined",{name:match.name,p:money(Number(x[1]))}));});}
 async function answerCp(id,kind){const c=cpList().find(x=>x.id===id);if(!c||c.status!=="pending"){renderChat();return;}
   stopAlert();
-  if(kind==="acc")await sendChat(t("cpAccMsg",{p:money(c.to)}));   /* the price changes when their app applies it */
+  if(kind==="acc"){
+    /* the helper sets the lower price; with the older database the requester's app does it */
+    const {error}=await sb.rpc("accept_lower_price",{p_request:match.id,p_from:c.from,p_to:c.to});
+    if(error&&!isMissingFn(error)){toast(/already changed/i.test(error.message||"")?t("cpStale"):t("pcFailed"),"err");return;}
+    if(!error)applyPrice(c.to);
+    await sendChat(t("cpAccMsg",{p:money(c.to)}));}
   else if(kind==="dec")await sendChat(t("cpDecMsg",{p:money(c.from)}));
   else if(kind==="wd")await sendChat(t("cpWdMsg"));
   renderChat();renderContact();}
@@ -1661,8 +1674,8 @@ function wire(){
   $("#sounds").checked=lsGet("sounds","1")==="1";$("#sounds").onchange=e=>{lsSet("sounds",e.target.checked?"1":"0");if(e.target.checked)chime();};
   $("#mi-profile").onclick=()=>{$("#name-input").value=(profile&&profile.first_name)||"";showSheet("sh-name");};
   $("#btn-name-save").onclick=async()=>{const n=$("#name-input").value.trim().split(/\s+/)[0];if(!n){toast(t("needName"),"err");return;}
-    const {data,error}=await sb.from("profiles").update({first_name:n.slice(0,40)}).eq("id",user.id).select().single();
-    if(error){toast(t("tryAgain"),"err");return;}profile=data;renderUser();hideSheet();toast(t("saved"));};
+    const {error}=await sb.from("profiles").update({first_name:n.slice(0,40)}).eq("id",user.id);
+    if(error){toast(t("tryAgain"),"err");return;}profile={...profile,first_name:n.slice(0,40)};renderUser();hideSheet();toast(t("saved"));};
   $("#mi-history").onclick=()=>{hideSheet();go("history");};
   $("#tile-history").onclick=()=>go("history");
   $("#mi-helper").onclick=()=>{hideSheet();$("#tile-helper").click();};
