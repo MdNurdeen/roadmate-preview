@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.13";
+const APP_VERSION="2.0-s5.14";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -313,7 +313,7 @@ function drawLink(to,fit,bottomPad){linkTo=to;if(!map||!to)return;
     if(fit){const b=new maplibregl.LngLatBounds(myPos,myPos);b.extend(to);
       requestAnimationFrame(()=>{let bp=bottomPad!=null?bottomPad():sheetPad();
         /* small screen and a tall card: lower the card so the map has room for both of you */
-        if(bottomPad==null&&isPhone()&&window.innerHeight-bp<260&&sheet.state!=="peek"){setSheet("peek",false);bp=sheetPad();}
+        if(bottomPad==null&&view!=="offer"&&isPhone()&&window.innerHeight-bp<260&&sheet.state!=="peek"){setSheet("peek",false);bp=sheetPad();}
         const pad=window.innerWidth>=760?{left:470,right:80,top:90,bottom:60}:{top:80,bottom:Math.min(window.innerHeight-160,bp+30),left:50,right:50};
         map.fitBounds(b,{padding:pad,maxZoom:15,duration:800});});}
   }catch(e){}}
@@ -817,7 +817,7 @@ async function pollRequests(){if(!helperState.on||job||active)return;
     if(ring.length&&!showIncoming2(ring[0]))playAlert(false);
     if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
     seenInit=true;
-    if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)&&!counterRow){toast(t("taken"));go("home");}
+    if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)){stopAlert();clearInterval(counterPoll);counterRow=null;toast(t("taken"));go("home");}
     if(view!=="offer"&&sqlV2!==false)checkLateAccepts();
   }catch(e){}}
 /* the requester accepted my counter-offer after I left that screen (e.g. they changed their mind after declining) */
@@ -1001,9 +1001,9 @@ function startCounterPoll(){clearInterval(counterPoll);counterPoll=setInterval(a
     const was=counterRow.status;counterRow=data;
     if(!["pending","declined","accepted"].includes(data.status))clearInterval(counterPoll);
     if(data.status==="accepted"&&was!=="accepted"){lateTried.add(data.id);if(selReq)selReq.offer_amount=data.amount;
-      playAlert(()=>view==="offer"&&counterRow&&counterRow.status==="accepted");renderOffer();return;}
+      setSheet("full",false);playAlert(()=>view==="offer"&&counterRow&&counterRow.status==="accepted");renderOffer();return;}
     if(data.status==="declined"&&was==="pending"){chime();if(selReq)selReq.offer_amount=selReq.offer_amount;}
-    if(data.status==="expired"){toast(t("taken"));go("home");return;}
+    if(data.status==="expired"){stopAlert();counterRow=null;toast(t("taken"));go("home");return;}
     renderOffer();}catch(e){}},3000);}
 async function acceptRequest(id){const btn=$("#of-accept");if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>';}
   try{await pushPresence(true);
