@@ -686,3 +686,14 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 /* the call pill sits above every sheet, so the call is one tap away from anywhere */
 .call-pill{position:fixed;z-index:90;top:calc(14px + var(--safe-t));left:50%;transform:translateX(-50%)}
 .call-pill{max-width:calc(100vw - 236px);white-space:nowrap;overflow:hidden}.call-pill #call-pill-t{overflow:hidden;text-overflow:ellipsis}
+
+/* s5.18: offer card shows "Ask a different price" and "Details" side by side; rating in request details */
+.inc-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.inc-row .btn{min-height:48px;font-size:15px;font-weight:600}
+.inc-row.one{grid-template-columns:1fr}
+.hd-rate{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 4px;padding:12px 14px;border-radius:12px;border:1px solid var(--line)}
+.hd-rate .st{color:var(--amber);letter-spacing:1px;font-size:17px}
+.hd-rate .btn{width:auto;flex:none;padding:0 16px}
+
+.rt-safety{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--red-bg,rgba(220,38,38,.07))}
+.rt-safety .check{font-size:14.5px}
