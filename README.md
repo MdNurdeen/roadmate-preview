@@ -14,6 +14,8 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
 - `terms.html`, `privacy.html`, `legal.css`: legal pages
 - `admin.html`, `admin.js`: admin page for serious cases (admins only, checked by the database)
 - `supabase-v2.sql`: every database addition for the new app, in one file (run once in the Supabase SQL Editor)
+- `supabase-v3-security.sql`: security fixes that are safe to run any time (counter-offer hold, locked direct edits, `my_profile`, `accept_lower_price`)
+- `supabase-v3-golive.sql`: run on the day the new app replaces the live one (lower price needs the helper's yes, two-sided done, private profile columns)
 - `fonts/`: Geist (SIL Open Font License, see `fonts/OFL.txt`)
 
 ## Services
