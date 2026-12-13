@@ -443,3 +443,9 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 #sf-911 svg{color:#fff}
 #me-body{display:flex;flex-direction:column;gap:18px}
 #me-body .badges{margin-top:2px}
+/* iPhone Safari: the strip under the bottom panel (behind the browser toolbar) shows the page
+   background. Paint it the panel colour so the panel reaches the bottom edge. */
+@media (max-width:759px){
+  body{background:var(--card)}
+  .panel{box-shadow:var(--sh-3),0 300px 0 0 var(--card)}
+}
