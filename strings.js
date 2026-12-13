@@ -36,6 +36,11 @@ window.STRINGS={en:{
   /* home */
   goodMorning:"Good morning",goodAfternoon:"Good afternoon",goodEvening:"Good evening",
   homeTitle:"Need a hand, {name}?",
+  helperHomeEyebrow:"YOU'RE HELPING",helperHomeTitle:"Ready to help, {name}",
+  needHelpSelf:"Need help yourself?",needHelpSelfSub:"Ask for help with your own car",navShort:"Navigate",showMap:"Show map",msgSent:"Sent",agreedPrice:"Agreed price",changePrice:"Change price",askPrice:"Ask",updatePrice:"Update price",updateBtn:"Update",priceUpdatedMsg:"I updated the price to {p}.",priceChangedBy:"{name} changed the price to {p}.",
+  pcYouAsked:"You asked to change the price",pcTheyAsked:"{name} asked to change the price",pcAccept:"Accept {p}",pcDecline:"Decline",pcWithdraw:"Withdraw",
+  pcWaiting:"Waiting for {name}…",pcAccepted:"Agreed. The price is now {p}.",pcDeclined:"Declined. The price stays {p}.",pcWithdrawn:"Withdrawn",pcSuperseded:"Replaced by a newer request",pcExpired:"No longer active",
+  pcSame:"That's already the agreed price.",pcNew:"{name} asked to change the price to {p}",pcFailed:"Couldn't change the price. Try again.",priceNow:"Price is now {p}",msgRead:"Read",readAt:"Read {t}",requestSentHelpOff:"Request sent. We turned off 'Available to help' while you get help.",
   helpersNear:"<b>{n} helpers</b> available near you",
   helperNear:"<b>1 helper</b> available near you",
   reqExpired:"Your request expired after an hour with no helper. Send a new one if you still need help.",
@@ -120,6 +125,7 @@ window.STRINGS={en:{
   helperCancelled2:"You stopped helping. The request is open for others again.",
   requesterCancelledJob:"{name} cancelled the request.",jobResolved:"Job done. Thanks for helping!",
   counterFrom:"{name} offers to help for {p}",counterFromSub:"Counter-offer to your {p}",acceptCounter:"Accept",declineCounter:"Decline",
+  declinedOffers:"OFFERS YOU DECLINED",declinedOffersSub:"Changed your mind? You can still accept one.",withdrawDeclined:"Withdraw my {p} offer",counterAcceptedLate:"Your {p} counter-offer was accepted. Matching you now…",
   counterAcceptedReq:"Accepted. {name} is being matched with you.",mayNeed:"May need to pick up {gear}",
   helpsCount2:"{n} helps",
   /* Stage 3: chat */

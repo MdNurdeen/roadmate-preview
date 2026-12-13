@@ -39,7 +39,7 @@
 <button class="iconbtn fab-locate hidden" id="btn-locate" aria-label="Centre on my location" data-ic="locate"></button>
 
 <main class="panel hidden" id="panel">
-  <div class="grab"></div>
+  <div class="grab" id="grab" role="button" tabindex="0" aria-label="Show more or less"></div>
 
   <!-- home -->
   <section class="view" id="v-home">
@@ -62,6 +62,7 @@
       <button class="btn slim" id="btn-waitlist"></button>
     </div>
     <button class="btn gethelp" id="btn-gethelp"><span class="tri" data-ic="hazard"></span><span data-t="getHelp"></span></button>
+    <button class="needhelp hidden" id="btn-needhelp"><span class="ic" data-ic="hazard"></span><span class="t"><b data-t="needHelpSelf"></b><span data-t="needHelpSelfSub"></span></span><span class="go" data-ic="back"></span></button>
     <div class="tiles">
       <button class="tile" id="tile-history"><span data-ic="clock"></span><span class="k" data-t="tileHistoryK"></span><span class="v" id="tile-history-v">—</span></button>
       <button class="tile" id="tile-helper"><span data-ic="handshake"></span><span class="k" data-t="tileHelperK"></span><span class="v" data-t="tileHelperV"></span></button>
@@ -104,8 +105,8 @@
   <!-- active request -->
   <section class="view hidden" id="v-active">
     <div class="state-hero" id="act-hero"></div>
-    <div id="act-helper"></div>
     <div class="contact-bar hidden" id="act-contact"></div>
+    <div id="act-helper"></div>
     <div id="act-done"></div>
     <ol class="timeline" id="timeline"></ol>
     <div id="act-actions" class="row2"></div>
@@ -144,9 +145,9 @@
   <!-- a job, for the helper -->
   <section class="view hidden" id="v-job">
     <div class="state-hero" id="job-hero"></div>
+    <div class="contact-bar four" id="job-contact"></div>
     <div id="job-gear"></div>
     <div id="job-person"></div>
-    <div class="contact-bar" id="job-contact"></div>
     <div id="job-donebox"></div>
     <ol class="timeline" id="job-timeline"></ol>
     <div id="job-actions" class="stack-s"></div>
@@ -308,6 +309,14 @@
   <div class="grab"></div>
   <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="chat-avatar"></div><div class="t"><b id="chat-name"></b><span class="small muted" id="chat-sub"></span></div></div><div style="flex:1"></div>
     <button class="icon-btn" id="chat-call" aria-label="Call" data-ic="phone"></button><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="price-bar" id="chat-price"><span class="t"><span data-t="agreedPrice"></span> <b id="chat-price-v"></b></span><button class="btn ghost slim" id="chat-price-btn" type="button"><span data-t="changePrice"></span></button></div>
+  <div class="price-edit hidden" id="chat-price-edit">
+    <button class="step" id="pc-minus" type="button" aria-label="Lower">−</button>
+    <div class="amount"><span>$</span><input id="pc-input" inputmode="numeric" maxlength="4" aria-label="New price in dollars"></div>
+    <button class="step" id="pc-plus" type="button" aria-label="Raise">+</button>
+    <button class="btn slim" id="pc-send" type="button"><span data-t="askPrice"></span></button>
+    <button class="close" id="pc-cancel" type="button" aria-label="Cancel" data-ic="x"></button>
+  </div>
   <div class="chat-list" id="chat-list" aria-live="polite"></div>
   <div class="chips quick" id="chat-quick"></div>
   <form class="chat-form" id="chat-form"><input class="input" id="chat-input" maxlength="500" autocomplete="off" enterkeyhint="send"><button class="btn slim" id="chat-send" aria-label="Send" data-ic="sendic"></button></form>

@@ -26,3 +26,10 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
 2. Helper side: profile, gear, Available switch, incoming requests, counter-offer, Navigate ✅
 3. Chat, calls, safety, ratings and badges, reports and blocks, admin page, new SQL ✅
 4. Polish and full two-account phone test ✅. Replacing the live app waits for Noor's go-ahead.
+5. Phone layout and feedback round (2.0-s5) ✅
+   - The bottom card drags down to show the map. While matched it starts small, so the helper's car and route stay visible.
+   - When you're available to help, home shows helping first. "Need help yourself?" is a small option, and asking for help turns helping off.
+   - Declined counter-offers stay listed, so you can still accept one.
+   - Read receipts in chat.
+   - Price changes in chat: the person who asked for help updates the price directly; the helper sends a request to accept or decline.
+   - Fixes: rating-sheet spacing, the request card's gear tag, and map zoom.

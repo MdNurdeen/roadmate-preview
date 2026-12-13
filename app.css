@@ -449,3 +449,74 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
   body{background:var(--card)}
   .panel{box-shadow:var(--sh-3),0 300px 0 0 var(--card)}
 }
+
+/* declined counter-offers stay listed so the requester can change their mind */
+.offers-old{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.offers-old .reqs-head{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.offer-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md);background:var(--card-2)}
+.offer-row .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.offer-row .t b{font-weight:600;font-size:15px}.offer-row .t span{color:var(--text-2);font-size:14px}
+.offer-row .btn.slim{width:auto;padding:0 16px;flex:none}
+
+/* ---------- bottom sheet on phones ---------- */
+@media (max-width:759px){
+  .panel{transition:transform .32s cubic-bezier(.22,.9,.25,1);will-change:transform}
+  .panel.dragging{transition:none}
+  .panel.peek{overflow:hidden}
+  .panel .grab{position:relative;cursor:grab;margin:0 auto 10px}
+  .panel .grab::before{content:"";position:absolute;left:-70px;right:-70px;top:-10px;bottom:-12px}
+  .panel.can-peek .grab{background:var(--text-2);opacity:.45}
+}
+/* helper mode home: helping comes first, getting help is a small option */
+#v-home.helper-mode .standing{order:1}
+#v-home.helper-mode #avail-card{order:2}
+#v-home.helper-mode #reqs{order:3}
+#v-home.helper-mode #btn-needhelp{order:4}
+#v-home.helper-mode .tiles{order:5}
+#v-home.helper-mode .hello{order:0}
+#v-home.helper-mode #availability{display:none}
+.needhelp{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:var(--r-md);background:var(--card-2);text-align:left;color:var(--text)}
+.needhelp .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--amber-soft);color:var(--amber-text);flex:none}
+.needhelp .ic svg{width:18px;height:18px}
+.needhelp .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.needhelp .t b{font-weight:600;font-size:15px}.needhelp .t span{font-size:13px;color:var(--text-2)}
+.needhelp .go{width:18px;height:18px;transform:rotate(180deg);color:var(--text-2);flex:none}
+.needhelp:disabled{opacity:.5}
+.contact-bar.four{grid-template-columns:repeat(4,1fr)}
+.cbtn.nav .ic{color:var(--amber-text)}
+
+/* rating sheet: give the chips and the note room to breathe */
+#rt-more:not(.hidden){display:flex;flex-direction:column;gap:12px;margin-top:4px}
+#rt-more .field{gap:10px}
+#rt-chips{gap:8px 8px}
+#rt-chips .chip{padding:9px 14px;font-size:14px}
+#rt-note{min-height:84px}
+#rt-note-hint{margin-top:-4px}
+#sh-rate .menu-user .t span{line-height:1.35}
+#sh-rate .stars{margin:6px 0 2px}
+.req .t span.pill{display:inline-flex;width:auto;max-width:100%;margin:3px 0 2px}
+@media (max-width:759px){.panel .grab{touch-action:none}.panel.peek{touch-action:none}}
+/* read receipts */
+.msg time .tick{font-style:normal;margin-left:5px;letter-spacing:-2px;color:var(--text-3)}
+.msg time .tick.read{color:var(--amber-text);font-weight:600}
+.rcpt{align-self:flex-end;margin:-4px 4px 2px 0;font-size:11px;color:var(--text-3)}
+
+/* price change, agreed in chat */
+.price-bar{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:var(--r-md);background:var(--card-2);border:1px solid var(--line)}
+.price-bar .t{flex:1;font-size:14px;color:var(--text-2)}.price-bar .t b{color:var(--text);font-size:16px;font-weight:600;margin-left:2px}
+.price-bar .btn.slim{width:auto;min-height:38px;padding:0 14px;font-size:14px;flex:none}
+.price-edit{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--r-md);background:var(--card-2);border:1px solid var(--amber)}
+.price-edit .step{width:38px;height:38px;flex:none}
+.price-edit .amount{flex:1;display:flex;align-items:center;justify-content:center;gap:2px;font-size:22px;font-weight:600;min-width:0}
+.price-edit .amount input{width:3.2em;font:inherit;text-align:center;background:none;border:0;color:var(--text);padding:0}
+.price-edit .btn.slim{width:auto;min-height:38px;padding:0 16px;flex:none}
+.price-edit .close{width:38px;height:38px;flex:none}
+.pc-card{align-self:stretch;margin:4px 6px;padding:12px 14px;border-radius:16px;background:var(--card);border:1.5px solid var(--amber);display:flex;flex-direction:column;gap:8px}
+.pc-card:not(.pending){border-color:var(--line);border-width:1px}
+.pc-head{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-2)}.pc-head time{font-size:11px;color:var(--text-3);flex:none}
+.pc-amt{display:flex;align-items:baseline;gap:10px}.pc-amt s{color:var(--text-3);font-size:16px}.pc-amt .arr{color:var(--text-3)}.pc-amt b{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.pc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}.pc-foot .btn.slim{width:auto;min-height:36px;padding:0 14px;font-size:14px}
+.pc-card .row2 .btn.slim{min-height:40px;font-size:14px}
+.pc-status{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--text-2)}
+.pc-status svg{width:16px;height:16px}.pc-status.accepted{color:var(--green,#1f9d55);font-weight:560}
+.price-edit .amount span{font-size:18px}

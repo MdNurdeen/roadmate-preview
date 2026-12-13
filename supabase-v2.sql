@@ -215,7 +215,10 @@ begin
   if r.requester_id is distinct from auth.uid() then
     raise exception 'Only the person who asked for help can answer this.';
   end if;
-  if c.status <> 'pending' then raise exception 'This counter-offer was already answered.'; end if;
+  -- a declined offer stays on the list, so the requester can still change their mind and accept it
+  if not (c.status = 'pending' or (p_accept and c.status = 'declined')) then
+    raise exception 'This counter-offer was already answered.';
+  end if;
   if r.status <> 'open' then
     update public.counter_offers set status = 'expired', responded_at = now() where id = p_id returning * into c;
     return c;
@@ -225,7 +228,7 @@ begin
     update public.counter_offers set status = 'accepted', responded_at = now() where id = p_id returning * into c;
     -- other pending counters on this request are no longer relevant
     update public.counter_offers set status = 'expired', responded_at = now()
-     where request_id = r.id and id <> p_id and status = 'pending';
+     where request_id = r.id and id <> p_id and status in ('pending','declined');
   else
     update public.counter_offers set status = 'declined', responded_at = now() where id = p_id returning * into c;
   end if;
@@ -234,7 +237,7 @@ end $$;
 revoke all on function public.respond_counter_offer(uuid, boolean) from public, anon;
 grant execute on function public.respond_counter_offer(uuid, boolean) to authenticated;
 
--- Helper can take back a counter-offer that hasn't been answered.
+-- Helper can take back a counter-offer that hasn't been accepted (pending or declined).
 create or replace function public.withdraw_counter_offer(p_id uuid)
 returns public.counter_offers
 language plpgsql security definer set search_path = public as $$
@@ -242,7 +245,7 @@ declare c public.counter_offers;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
   update public.counter_offers set status = 'withdrawn', responded_at = now()
-   where id = p_id and helper_id = auth.uid() and status = 'pending'
+   where id = p_id and helper_id = auth.uid() and status in ('pending','declined')
    returning * into c;
   if not found then raise exception 'This counter-offer can no longer be withdrawn.'; end if;
   return c;
