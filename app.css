@@ -660,3 +660,29 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
   background-size:34% 100%;animation:rm-scan 1.4s ease-in-out infinite alternate}
 @keyframes rm-scan{from{background-position:-40% 0}to{background-position:140% 0}}
 @media (prefers-reduced-motion:reduce){.panel.scanning::before{animation:none;background-size:100% 100%;opacity:.5}}
+
+/* s5.17: History button on the map, call can shrink to a pill, request details, quiet offers */
+.top-history{width:44px;height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh-2);color:var(--text);display:grid;place-items:center}
+.top-history svg{width:22px;height:22px}
+.call-pill{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;background:var(--green);color:#fff;font-weight:650;font-size:14.5px;box-shadow:var(--sh-2);font-variant-numeric:tabular-nums}
+.call-pill .dot{width:9px;height:9px;border-radius:50%;background:#fff;animation:rm-blink 1.2s ease-in-out infinite}
+@keyframes rm-blink{50%{opacity:.25}}
+.call-sheet{position:fixed}
+.call-min{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 8px;border-radius:17px;background:var(--bg-2,rgba(127,127,127,.12));color:var(--text);font-size:13.5px;font-weight:600}
+.call-min span[data-ic] svg,.call-min svg{width:18px;height:18px;transform:rotate(-90deg)}
+.offers-btn.quiet{border-color:var(--line);color:var(--text-2,var(--text))}
+.offers-btn.quiet .cnt{background:var(--line);color:var(--text)}
+.quiet-note{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:var(--amber-bg,rgba(245,158,11,.12));font-size:13.5px}
+.quiet-note .btn{flex:none}
+.hist-row{width:100%;text-align:left}
+.hd-ref{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:var(--bg-2,rgba(127,127,127,.1))}
+.hd-ref b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;letter-spacing:.5px}
+.hd-person{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.hd-person .t{display:flex;flex-direction:column}
+.hd-status{display:inline-block;margin-left:8px;font-size:12.5px;font-weight:650;padding:3px 9px;border-radius:10px;background:var(--bg-2,rgba(127,127,127,.12));vertical-align:middle}
+.hd-status.ok{color:var(--green)}
+.hd-ref .btn{width:auto;flex:none;padding:0 18px}
+.hd-ref b{white-space:nowrap}
+/* the call pill sits above every sheet, so the call is one tap away from anywhere */
+.call-pill{position:fixed;z-index:90;top:calc(14px + var(--safe-t));left:50%;transform:translateX(-50%)}
+.call-pill{max-width:calc(100vw - 236px);white-space:nowrap;overflow:hidden}.call-pill #call-pill-t{overflow:hidden;text-overflow:ellipsis}
