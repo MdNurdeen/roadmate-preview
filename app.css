@@ -700,3 +700,7 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 /* quiet Offers note: text on the left, a compact Turn on button on the right */
 .quiet-note>span{flex:1;min-width:0;line-height:1.35}
 .quiet-note .btn{width:auto;flex:none;min-height:40px;padding:0 18px;white-space:nowrap}
+
+/* s5.20: request alerts while not available */
+.notify-row{padding-top:10px;border-top:1px solid var(--line)}
+.notify-row .t b{font-size:15px}
