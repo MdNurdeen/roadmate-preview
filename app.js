@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.20";
+const APP_VERSION="2.0-s5.21";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -68,6 +68,7 @@ const IC={
   pin:`<svg viewBox="0 0 24 24" ${P}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>`,
   locate:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="7"/></svg>`,
   back:`<svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg>`,
+  chevR:`<svg viewBox="0 0 24 24" ${P}><path d="M9 5l7 7-7 7"/></svg>`,
   x:`<svg viewBox="0 0 24 24" ${P}><path d="M6 6l12 12M18 6 6 18"/></svg>`,
   clock:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
   handshake:`<svg viewBox="0 0 24 24" ${P}><path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2l-3.9-3.9a2 2 0 0 0-2.8 0l-.9.9a1.4 1.4 0 0 1-2-2l2.8-2.8a3.6 3.6 0 0 1 4.6-.4l.4.3a3 3 0 0 0 1.8.6H21"/><path d="M21 14.5V6M3 6v8.5l5.5 5.5a1.4 1.4 0 0 0 2-2M3 7h6"/></svg>`,
@@ -899,8 +900,11 @@ async function pollRequests(){if(!(helperState.on||quietMode())||job||active)ret
     drawReqMarkers();renderReqs();
     const ring=quiet?[]:rows.filter(r=>!r._early&&!alertedReqs.has(r.id)&&!skippedReqs.has(r.id)&&(seenInit||r._age<15*60000)&&(fresh.includes(r)||earlyReqs.has(r.id)));
     rows.forEach(r=>{if(r._early)earlyReqs.add(r.id);});ring.forEach(r=>alertedReqs.add(r.id));
-    if(ring.length&&!showIncoming2(ring[0]))playAlert(false);
-    if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
+    incQueue=incQueue.filter(q=>rows.find(r=>r.id===q.id)&&!skippedReqs.has(q.id)).map(q=>rows.find(r=>r.id===q.id));
+    if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){toast(t("incGone"));incReq=null;
+      if(!showNextIncoming(true)){hideSheet();}}
+    if(ring.length&&!queueIncoming(ring))playAlert(false);
+    if(openSheet==="sh-incoming"&&incReq)renderIncPager();
     seenInit=true;
     if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)){stopAlert();clearInterval(counterPoll);counterRow=null;toast(t("taken"));go("home");}
     if(view!=="offer"&&sqlV2!==false)checkLateAccepts();
@@ -918,8 +922,19 @@ async function checkLateAccepts(){if(job||active||!helperState.on)return;
     playAlert(()=>view==="offer"&&counterRow&&counterRow.status==="accepted");}catch(e){}}
 const lateTried=new Set();
 /* ---------- a new request pops up as a card (with sound), not only in the list ---------- */
-let incReq=null,seenInit=false;const alertedReqs=new Set(),earlyReqs=new Set();const skippedReqs=new Set();
-function showIncoming2(r){if(job||active||!helperState.on)return false;
+let incReq=null,seenInit=false,incQueue=[];
+/* several new requests at once: they wait in a queue; the card shows "1 of 2 >" to flip through them,
+   and "Not now" moves on to the next one instead of closing */
+function queueIncoming(list){list.forEach(r=>{if(!incQueue.find(q=>q.id===r.id))incQueue.push(r);});
+  if(openSheet==="sh-incoming"&&incReq){renderIncPager();return true;}
+  return showNextIncoming(false);}
+function showNextIncoming(soft){incQueue=incQueue.filter(q=>openReqs.find(r=>r.id===q.id)&&!skippedReqs.has(q.id));
+  if(!incQueue.length)return false;
+  const i=incReq?incQueue.findIndex(q=>q.id===incReq.id):-1;const r=incQueue[(i+1)%incQueue.length];
+  const ok=showIncoming2(r,soft);if(!ok)incQueue=[];return ok;}
+function renderIncPager(){const b=$("#inc-next");const n=incQueue.length,i=incReq?incQueue.findIndex(q=>q.id===incReq.id):-1;
+  b.classList.toggle("hidden",n<2||i<0);$("#sh-incoming").classList.toggle("multi",n>=2&&i>=0);if(n>=2&&i>=0)b.innerHTML=esc(t("incOf",{i:i+1,n}))+IC.chevR;}const alertedReqs=new Set(),earlyReqs=new Set();const skippedReqs=new Set();
+function showIncoming2(r,soft){if(job||active||!helperState.on)return false;
   if(openSheet&&openSheet!=="sh-incoming")return false;        /* don't cover a sheet you're using; it's still in the list */
   if(!["home","history","helper"].includes(view))return false;
   incReq=r;const ht=r._type;
@@ -927,13 +942,14 @@ function showIncoming2(r){if(job||active||!helperState.on)return false;
   const free=Number(r.offer_amount)<=0;
   $("#inc-ago").textContent=" · "+ago(r.reopened_at||r.created_at);
   $("#inc-body").innerHTML=`<div class="inc-main"><span class="ic">${IC[ht.ic]}</span>
-      <div class="t"><b>${esc(r.help_type)}</b><span>${IC.pin}${esc(t("incKmAway",{km:r._km.toFixed(1)}))}</span></div>
+      <div class="t"><b>${esc(r.help_type)}</b><span>${IC.pin}${esc(t("incKmAway",{km:r._km.toFixed(1)}))}<i class="inc-ago2"> · ${esc(ago(r.reopened_at||r.created_at))}</i></span></div>
       <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
     ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
   $("#inc-counter").classList.toggle("hidden",sqlV2===false);$(".inc-row").classList.toggle("one",sqlV2===false);
   showSheet("sh-incoming");$("#scrim").classList.remove("on");document.body.classList.add("inc-open");   /* the home card steps aside */   /* keep the map clear so you can see where it is */
-  playAlert();drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);return true;}
+  if(!incQueue.find(q=>q.id===r.id))incQueue.push(r);renderIncPager();
+  if(!soft||!alertTimer)playAlert();drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);return true;}
 /* approximate area of the request: the server only shares a rounded location (about 1 km), so show a shaded circle */
 function circleCoords(c,km){const pts=[],n=48,dLat=km/111.32,dLng=km/(111.32*Math.cos(c[1]*Math.PI/180));
   for(let i=0;i<=n;i++){const a=i/n*2*Math.PI;pts.push([c[0]+dLng*Math.cos(a),c[1]+dLat*Math.sin(a)]);}return pts;}
@@ -1021,8 +1037,13 @@ function renderReqs(){const show=isHelper()&&!active&&!job;updateBadge();
   $$("#req-list .req").forEach(b=>b.onclick=()=>{hideSheet();openOffer(b.dataset.id);});
   updateLocateFab();}
 function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!map||job||active||!helperState.on)return;
-  openReqs.slice(0,30).forEach(r=>{const m=marker("mk-req",IC[r._type.ic],[Number(r.approx_lng),Number(r.approx_lat)]);
-    m.getElement().onclick=()=>openOffer(r.id);reqMarkers.push(m);});}
+  /* the server only shares a rounded spot, so requests near each other often land on the same point:
+     they share one pin with a number, and tapping it lists them */
+  const groups=new Map();openReqs.slice(0,30).forEach(r=>{const k=Number(r.approx_lat).toFixed(4)+","+Number(r.approx_lng).toFixed(4);
+    if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+  groups.forEach(g=>{const r=g[0];const m=marker("mk-req",IC[r._type.ic]+(g.length>1?`<span class="mk-count">${g.length}</span>`:""),[Number(r.approx_lng),Number(r.approx_lat)]);
+    m.getElement().setAttribute("aria-label",g.length>1?t("incMoreHere",{n:g.length}):r.help_type);
+    m.getElement().onclick=()=>{if(g.length>1){renderReqs();showSheet("sh-offers");}else openOffer(r.id);};reqMarkers.push(m);});}
 
 /* ---------- one request, seen by the helper ---------- */
 async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;
@@ -1806,11 +1827,15 @@ function wire(){
   /* swipe the Offers drawer back to the left to close it */
   (()=>{let x0=null;const d=$("#sh-offers");d.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
     d.addEventListener("touchend",e=>{if(x0!=null&&e.changedTouches[0].clientX-x0<-60)hideSheet();x0=null;},{passive:true});})();
-  $("#inc-later").onclick=()=>{if(incReq)skippedReqs.add(incReq.id);hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
-  $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(id)openOffer(id);};
-  $("#inc-counter").onclick=async()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(!id)return;
+  $("#inc-later").onclick=()=>{const prev=incReq;if(prev)skippedReqs.add(prev.id);
+    incQueue=incQueue.filter(q=>!prev||q.id!==prev.id);
+    if(incQueue.length){incReq=null;showNextIncoming(true);renderReqs();return;}
+    hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
+  $("#inc-next").onclick=()=>showNextIncoming(true);
+  $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;incQueue=[];hideSheet();incReq=null;if(id)openOffer(id);};
+  $("#inc-counter").onclick=async()=>{const id=incReq&&incReq.id;incQueue=[];hideSheet();incReq=null;if(!id)return;
     await openOffer(id);if(view==="offer"&&selReq&&selReq.id===id&&!counterRow&&sqlV2!==false)openCounter();};
-  $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;const b=$("#inc-accept");b.disabled=true;
+  $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;incQueue=[];const b=$("#inc-accept");b.disabled=true;
     selReq=r;hideSheet();incReq=null;try{await acceptRequest(r.id);}finally{b.disabled=false;}};
   $("#chat-price-btn").onclick=openPriceEdit;$("#pc-cancel").onclick=closePriceEdit;$("#pc-send").onclick=sendPriceReq;
   $("#pc-minus").onclick=()=>{$("#pc-input").value=Math.max(1,(Number($("#pc-input").value)||0)-5);};
