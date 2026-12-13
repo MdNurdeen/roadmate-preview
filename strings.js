@@ -105,7 +105,7 @@ window.STRINGS={en:{
   availEnded:"Your available time ended.",needLocForAvail:"Turn on location to be available.",
   pushFailed:"You're available, but notifications couldn't be set up on this phone. Keep the app open.",
   nearbyRequests:"REQUESTS NEAR YOU",noRequests:"No requests right now. We'll alert you when someone nearby needs help.",
-  reqKm:"{km} km",freeBadge:"Free",newBadge:"New",needsGear:"Needs {gear}",
+  reqKm:"{km} km",freeBadge:"Free",newBadge:"New",needsGear:"Needs {gear}",incEyebrow:"NEW REQUEST NEARBY",incDetails:"Details",notNow:"Not now",incAway:"{km} km away · {ago}",incGone:"That request was taken or cancelled.",
   ofEyebrow:"{km} KM AWAY · {ago}",acceptFor:"Accept for {p}",acceptFree:"Accept (free)",counterBtn:"Counter-offer",
   gearWarnTitle:"You may not have the right gear",gearWarnText:"This request needs {gear}. You haven't listed it in your helper profile.",
   areaOnly:"Exact location is shared once you accept.",

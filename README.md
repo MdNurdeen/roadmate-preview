@@ -31,5 +31,6 @@ It is published for testing at https://mdnurdeen.github.io/roadmate-preview/. Th
    - When you're available to help, home shows helping first. "Need help yourself?" is a small option, and asking for help turns helping off.
    - Declined counter-offers stay listed, so you can still accept one.
    - Read receipts in chat.
+   - New requests pop up for helpers (card, sound, map moves to it). Sound is unlocked on the first tap, which iPhone requires.
    - Price changes in chat: the person who asked for help updates the price directly; the helper sends a request to accept or decline.
    - Fixes: rating-sheet spacing, the request card's gear tag, and map zoom.

@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5";
+const APP_VERSION="2.0-s5.1";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -131,8 +131,13 @@ matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>{if(th
 
 /* ---------- sound ---------- */
 let audioCtx=null;
+/* iPhone Safari keeps audio muted until a tap starts it, so start (unlock) it on the first touch */
+function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();
+  const b=audioCtx.createBuffer(1,1,22050),src=audioCtx.createBufferSource();src.buffer=b;src.connect(audioCtx.destination);src.start(0);}catch(e){}}
+["pointerdown","touchend","keydown"].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
 function chime(){if(lsGet("sounds","1")!=="1")return;
-  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
     const now=audioCtx.currentTime;[[880,0],[1175,.16]].forEach(([f,d])=>{
       const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=f;
       g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(0.25,now+d+.02);
@@ -778,6 +783,9 @@ async function pollRequests(){if(!helperState.on||job||active)return;
     openReqs=rows;rows.forEach(r=>seenReqs.add(r.id));
     if(seenReqs.size===0)seenReqs.add("_init");
     drawReqMarkers();renderReqs();
+    if(fresh.length&&seenInit)showIncoming2(fresh[0]);
+    if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
+    seenInit=true;
     if(view==="offer"&&selReq&&!rows.find(r=>r.id===selReq.id)&&!counterRow){toast(t("taken"));go("home");}
     if(view!=="offer"&&sqlV2!==false)checkLateAccepts();
   }catch(e){}}
@@ -788,6 +796,20 @@ async function checkLateAccepts(){if(job||active||!helperState.on)return;
     const c=data&&data[0];if(!c||lateTried.has(c.id))return;lateTried.add(c.id);
     chime();toast(t("counterAcceptedLate",{p:money(c.amount)}));await acceptRequest(c.request_id);}catch(e){}}
 const lateTried=new Set();
+/* ---------- a new request pops up as a card (with sound), not only in the list ---------- */
+let incReq=null,seenInit=false;
+function showIncoming2(r){if(job||active||!helperState.on)return;
+  if(openSheet&&openSheet!=="sh-incoming")return;        /* don't cover a sheet you're using; it's still in the list */
+  if(!["home","history","helper"].includes(view))return;
+  incReq=r;const ht=r._type;
+  $("#inc-body").innerHTML=`<div class="inc-card"><span class="ic">${IC[ht.ic]}</span><div class="t"><b>${esc(r.help_type)}</b>
+      <span>${esc(t("incAway",{km:r._km.toFixed(1),ago:ago(r.reopened_at||r.created_at)}))}</span></div>
+      <b class="p">${esc(Number(r.offer_amount)>0?money(r.offer_amount):t("freeBadge"))}</b></div>
+    ${r._miss.length?`<div class="warn">${IC.info}<span><b>${esc(t("gearWarnTitle"))}</b>${esc(t("gearWarnText",{gear:gearText(r._miss)}))}</span></div>`:""}
+    ${r.note?`<p class="inc-note">“${esc(r.note)}”</p>`:""}`;
+  $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
+  showSheet("sh-incoming");setTimeout(chime,700);
+  if(map)flyTo([Number(r.approx_lng),Number(r.approx_lat)],14);}
 function renderReqs(){const box=$("#reqs");const show=isHelper()&&helperState.on&&!active&&!job;
   box.classList.toggle("hidden",!show);if(!show)return;
   $("#reqs-count").textContent=openReqs.length?String(openReqs.length):"";
@@ -1436,6 +1458,10 @@ function wire(){
   $("#act-contact").addEventListener("click",onContact);$("#job-contact").addEventListener("click",onContact);
   const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
   $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
+  $("#inc-later").onclick=()=>{hideSheet();incReq=null;};
+  $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;hideSheet();incReq=null;if(id)openOffer(id);};
+  $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;const b=$("#inc-accept");b.disabled=true;
+    selReq=r;hideSheet();incReq=null;try{await acceptRequest(r.id);}finally{b.disabled=false;}};
   $("#chat-price-btn").onclick=openPriceEdit;$("#pc-cancel").onclick=closePriceEdit;$("#pc-send").onclick=sendPriceReq;
   $("#pc-minus").onclick=()=>{$("#pc-input").value=Math.max(1,(Number($("#pc-input").value)||0)-5);};
   $("#pc-plus").onclick=()=>{$("#pc-input").value=Math.min(1000,(Number($("#pc-input").value)||0)+5);};
