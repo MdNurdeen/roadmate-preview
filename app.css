@@ -697,3 +697,6 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 
 .rt-safety{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--red-bg,rgba(220,38,38,.07))}
 .rt-safety .check{font-size:14.5px}
+/* quiet Offers note: text on the left, a compact Turn on button on the right */
+.quiet-note>span{flex:1;min-width:0;line-height:1.35}
+.quiet-note .btn{width:auto;flex:none;min-height:40px;padding:0 18px;white-space:nowrap}
