@@ -1,11 +1,11 @@
-// RoadMate redesign service worker (r54).
+// RoadMate redesign service worker (r55).
 // Isolated cache series "roadmate-design-*" so the redesign can never
 // poison the live app's cache or update checks, and vice versa.
 // Shell files are network-first; live data always comes from network.
 // r53: the preview site shares the live app's origin, so it uses its
 // own cache names; neither can delete or poison the other's caches.
 const PREFIX = self.registration.scope.includes("/roadmate-preview/") ? "roadmate-preview-" : "roadmate-design-";
-const CACHE = PREFIX + "r54";
+const CACHE = PREFIX + "r55";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png"];
 
 async function fetchNoStore(url) {
