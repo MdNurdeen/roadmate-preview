@@ -35,8 +35,10 @@
   <div class="brand-pill"><span class="mark" data-ic="mark"></span><span data-t="appName"></span></div>
   <button class="offers-btn hidden" id="btn-offers" aria-label="Offers near you"><span class="ic" data-ic="handshake"></span><span data-t="offersBtn"></span><i class="cnt" id="offers-count"></i></button>
   <div class="spacer"></div>
+  <button class="top-history" id="btn-history" aria-label="History" data-ic="clock"></button>
   <button class="avatar" id="btn-menu" aria-label="Menu"></button>
 </header>
+<button class="call-pill hidden" id="call-pill" aria-label="Back to the call"><span class="dot"></span><span id="call-pill-t"></span></button>
 <button class="iconbtn fab-locate hidden" id="btn-locate" aria-label="Centre on my location" data-ic="locate"></button>
 
 <main class="panel hidden" id="panel">
@@ -174,6 +176,7 @@
   <div class="grab"></div>
   <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="menu-avatar"></div><div class="t"><b id="menu-name"></b><span class="small muted" id="menu-email"></span></div></div><div style="flex:1"></div><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
   <div class="menu-list main-menu">
+    <button class="menu-item" id="mm-history"><span data-ic="clock"></span><span class="t"><b data-t="historyTitle"></b><small data-t="mmHistorySub"></small></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mm-profile"><span data-ic="user"></span><span class="t"><b data-t="mmProfile"></b><small data-t="mmProfileSub"></small></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mm-safety"><span data-ic="shield"></span><span class="t"><b data-t="mmSafety"></b><small data-t="mmSafetySub"></small></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mm-settings"><span data-ic="dots"></span><span class="t"><b data-t="mmSettings"></b><small data-t="mmSettingsSub"></small></span><span class="go" data-ic="back"></span></button>
@@ -320,7 +323,14 @@
   <div class="grab"></div>
   <div class="sheet-head"><h2 data-t="offersTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
   <p class="small muted" data-t="offersSub"></p>
+  <div class="quiet-note hidden" id="offers-quiet"><span id="offers-quiet-t"></span><button class="btn slim" id="offers-go-on" data-t="turnOnAvail"></button></div>
   <div class="offers-list" id="req-list"></div>
+</aside>
+
+<aside class="sheet" id="sh-histdetail" aria-label="Request details">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 id="hd-title"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div id="hd-body"></div>
 </aside>
 
 <aside class="sheet incoming" id="sh-incoming" role="alertdialog" aria-label="New request nearby">
@@ -367,6 +377,7 @@
 </aside>
 
 <aside class="sheet center call-sheet" id="sh-call" role="dialog" aria-modal="true" aria-label="Call">
+  <button class="call-min hidden" id="call-min"><span data-ic="back"></span><span data-t="callUseApp"></span></button>
   <div class="avatar xl" id="call-avatar"></div>
   <h2 id="call-name"></h2>
   <p class="muted" id="call-state"></p>

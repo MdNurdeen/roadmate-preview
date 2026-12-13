@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.16";
+const APP_VERSION="2.0-s5.17";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -111,9 +111,9 @@ function toast(msg,kind){const el=$("#toast");el.textContent=msg;el.classList.to
   el.classList.add("on");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("on"),3800);}
 let openSheet=null;
 function showSheet(id){if(openSheet&&openSheet!==id)hideSheet(true);
-  openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");}
+  openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");renderCallPill();}
 function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();document.body.classList.remove("inc-open");if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;
-  if(!keepScrim)$("#scrim").classList.remove("on");}
+  if(!keepScrim)$("#scrim").classList.remove("on");renderCallPill();}
 let confirmResolve=null;
 function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
   $("#confirm-title").textContent=title;$("#confirm-text").textContent=text||"";
@@ -476,7 +476,7 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   $("#btn-waitlist").textContent=onList?t("onWaitlist"):t("joinWaitlist");$("#btn-waitlist").disabled=onList;
   $("#tile-history-v").textContent=historyCount==null?"—":historyCount?t("requestsCount",{n:historyCount}):t("noneYet");
   $("#mi-history-v").textContent=historyCount?t("requestsCount",{n:historyCount}):"";
-  renderAvail();renderReqs();renderStanding();
+  renderAvail();renderReqs();renderStanding();syncQuiet();
   updateLocateFab();}
 
 function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="type" data-type="${h.id}">
@@ -621,7 +621,7 @@ function renderActive(){if(!active||view!=="active")return;
   $("#act-done").innerHTML=doneBoxHtml(active,"requester",name);
   if(active.status==="accepted")startMatch();renderContact();
   if($("#act-map"))$("#act-map").onclick=()=>{if(isPhone()&&$("#panel").classList.contains("can-peek"))setSheet("peek",false);setTimeout(fitActive,60);};
-  $("#act-info").innerHTML=`<div class="menu-list" style="padding:0 15px"><div class="kv"><span>${esc(t("yourOffer").charAt(0)+t("yourOffer").slice(1).toLowerCase())}</span><b>${esc(money(active.offer_amount))}</b></div>
+  $("#act-info").innerHTML=`<div class="menu-list" style="padding:0 15px"><div class="kv"><span>${esc(t("hdRef"))}</span><b>${esc(refId(active.id))}</b></div><div class="kv"><span>${esc(t("yourOffer").charAt(0)+t("yourOffer").slice(1).toLowerCase())}</span><b>${esc(money(active.offer_amount))}</b></div>
     ${active.note?`<div class="kv"><span>Note</span><b style="font-weight:500">${esc(active.note)}</b></div>`:""}</div>
     <p class="note-pay" style="margin-top:12px">${IC.info}<span>${esc(t("payNotice"))}</span></p>`;
   updateLocateFab();}
@@ -653,21 +653,50 @@ function finishActive(byOther){if(!active)return;const id=active.id,other=active
   if(byOther&&!active.done_by_requester_at){alertTone();toast(t("doneByOther",{name:(person&&person.first_name)||t("yourHelper")}));}else toast(t("resolved"));stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
 
 /* ---------- history ---------- */
+let histRows=[];
+/* a short reference anyone can quote: RM- and the first 8 characters of the request id */
+function refId(id){return "RM-"+String(id||"").replace(/-/g,"").slice(0,8).toUpperCase();}
+function whenTxt(ts){if(!ts)return "";const d=new Date(ts);return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+", "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});}
+async function openHistDetail(id){const r=histRows.find(x=>x.id===id);if(!r)return;
+  const iHelped=r.helper_id===user.id,other=iHelped?r.requester_id:r.helper_id;
+  const stTxt={open:t("stOpen"),accepted:t("stAccepted"),resolved:t("stResolved"),cancelled:t("stCancelled")};
+  $("#hd-title").innerHTML=`${esc(r.help_type)}<span class="hd-status${r.status==="resolved"?" ok":""}">${esc(stTxt[r.status]||r.status)}</span>`;
+  const draw=(person)=>{const kv=(k,v)=>v?`<div class="kv"><span>${esc(k)}</span><b style="font-weight:550">${esc(v)}</b></div>`:"";
+    const arrivedMin=r.arrived_at&&r.accepted_at?Math.max(1,Math.round((new Date(r.arrived_at)-new Date(r.created_at))/60000)):null;
+    const end=r.closed_at||(r.status==="resolved"?(r.done_by_helper_at||r.done_by_requester_at):null);
+    $("#hd-body").innerHTML=`<div class="hd-ref"><div><span class="tiny faint" style="display:block">${esc(t("hdRef"))}</span><b>${esc(refId(r.id))}</b></div><button class="btn ghost slim" id="hd-copy">${esc(t("hdCopy"))}</button></div>
+      ${other?`<div class="hd-person"><div class="avatar sm">${avatarHtml(person||{first_name:"?"})}</div><div class="t"><span class="tiny faint">${esc(iHelped?t("hdAskedBy"):t("hdHelpedBy"))}</span><b>${esc((person&&person.first_name)||"…")}</b></div></div>`
+        :`<p class="small muted" style="margin:0 0 12px">${esc(t("hdNoHelper"))}</p>`}
+      <div class="menu-list" style="padding:0 14px">
+        ${kv(r.helper_id?t("hdPrice"):t("hdOffered"),money(r.offer_amount))}
+        ${kv(t("hdRequested"),whenTxt(r.created_at))}
+        ${kv(t("hdAccepted"),whenTxt(r.accepted_at))}
+        ${kv(t("hdArrived"),whenTxt(r.arrived_at))}
+        ${kv(r.status==="cancelled"?t("hdCancelled"):t("hdFinished"),whenTxt(end))}
+        ${kv(t("hdReason"),r.status==="cancelled"?r.cancel_reason:"")}
+      </div>
+      ${arrivedMin?`<p class="small muted" style="margin:10px 2px 0">${esc(t("hdArrivedIn",{n:arrivedMin}))}</p>`:""}
+      <p class="tiny faint" style="margin:12px 2px">${esc(t("hdRefNote"))}</p>
+      ${other?`<button class="btn ghost" id="hd-report">${esc(t("hdReport"))}</button>`:""}`;
+    $("#hd-copy").onclick=async()=>{try{await navigator.clipboard.writeText(refId(r.id));toast(t("hdCopied"));}catch(e){toast(refId(r.id));}};
+    if($("#hd-report"))$("#hd-report").onclick=()=>openReport(other,(person&&person.first_name)||"",r.id);};
+  draw(null);showSheet("sh-histdetail");
+  if(other){try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",other).maybeSingle();if(openSheet==="sh-histdetail")draw(data||{first_name:"Someone"});}catch(e){}}}
 async function loadHistoryCount(){try{const {count}=await sb.from("help_requests").select("id",{count:"exact",head:true})
     .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);historyCount=count||0;renderHome();}catch(e){}}
 async function renderHistory(){const list=$("#history-list");list.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
-  try{const {data,error}=await sb.from("help_requests").select("id,help_type,offer_amount,status,created_at,requester_id,helper_id")
+  try{const {data,error}=await sb.from("help_requests").select("*")
       .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(60);
     if(error)throw error;
     if(!data||!data.length){list.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("historyEmpty"))}</span></div>`;return;}
     const stTxt={open:t("stOpen"),accepted:t("stAccepted"),resolved:t("stResolved"),cancelled:t("stCancelled")};
+    histRows=data;
     list.innerHTML=data.map(r=>{const ht=typeFor(r.help_type),d=new Date(r.created_at);
-      const role=r.helper_id===user.id?"You helped":"You asked";
-      const paid=r.status==="resolved"&&Number(r.offer_amount)>0?`<label class="paid"><input type="checkbox" data-paid="${r.id}"${lsGet("paid:"+r.id)==="1"?" checked":""}><span>${esc(t("paid"))}</span></label>`:"";
-      return `<div class="menu-item"><span style="color:var(--amber-text)">${IC[ht.ic]}</span><span class="t"><b style="font-weight:600;display:block">${esc(r.help_type)}</b>
-        <span class="small muted">${esc(role)} · ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}))}</span></span>
-        <span style="text-align:right"><b style="display:block;font-weight:600">${esc(money(r.offer_amount))}</b><span class="tiny ${r.status==="resolved"?"":"faint"}" style="${r.status==="resolved"?"color:var(--green)":""}">${esc(stTxt[r.status]||r.status)}</span>${paid}</span></div>`;}).join("");
-    $$("#history-list [data-paid]").forEach(c=>c.onchange=()=>lsSet("paid:"+c.dataset.paid,c.checked?"1":"0"));
+      const role=r.helper_id===user.id?t("hdYouHelped"):t("hdYouAsked");const paid="";
+      return `<button class="menu-item hist-row" data-hid="${esc(r.id)}"><span style="color:var(--amber-text)">${IC[ht.ic]}</span><span class="t"><b style="font-weight:600;display:block">${esc(r.help_type)}</b>
+        <span class="small muted">${esc(role)} · ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}))}, ${esc(d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}</span></span>
+        <span style="text-align:right"><b style="display:block;font-weight:600">${esc(money(r.offer_amount))}</b><span class="tiny ${r.status==="resolved"?"":"faint"}" style="${r.status==="resolved"?"color:var(--green)":""}">${esc(stTxt[r.status]||r.status)}</span>${paid}</span></button>`;}).join("");
+    $$("#history-list [data-hid]").forEach(b=>b.onclick=()=>openHistDetail(b.dataset.hid));
   }catch(e){list.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("tryAgain"))}</span></div>`;}}
 
 /* =====================================================================
@@ -793,7 +822,11 @@ async function ensurePush(){if(!("serviceWorker" in navigator)||!("PushManager" 
   if(error)throw error;}
 
 /* ---------- requests near the helper ---------- */
-async function pollRequests(){if(!helperState.on||job||active)return;
+/* a helper who is not available still sees nearby requests in Offers, quietly: no pop-up, no sound */
+function quietMode(){return !!user&&isHelper()&&!helperState.on&&!active&&!job;}
+function syncQuiet(){if(quietMode()){if(!timers.quiet){timers.quiet=setInterval(pollRequests,20000);pollRequests();}}
+  else if(timers.quiet){clearInterval(timers.quiet);delete timers.quiet;}}
+async function pollRequests(){if(!(helperState.on||quietMode())||job||active)return;const quiet=!helperState.on;
   try{const {data,error}=await sb.from("open_requests_approx").select("*").neq("requester_id",user.id).order("created_at",{ascending:false});
     if(error)throw error;
     const origin=myPos||HALIFAX,gear=myGear(),types=myTypes(),free=!!(profile&&profile.free_help);
@@ -810,12 +843,12 @@ async function pollRequests(){if(!helperState.on||job||active)return;
     const fresh=rows.filter(r=>!seenReqs.has(r.id));
     const freshNow=fresh.filter(r=>!r._early);
     if(freshNow.length&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-      try{const f=freshNow[0];new Notification(f._type.db+" · "+money(f.offer_amount),{body:t("reqKm",{km:f._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+f.id});}catch(e){}}
+      try{const f=freshNow[0];new Notification(f._type.db+" · "+money(f.offer_amount),{body:t("reqKm",{km:f._km.toFixed(1)}),icon:"icon-192.png",tag:"rm-req-"+f.id,silent:quiet});}catch(e){}}
     rows.forEach(r=>r._new=!seenReqs.has(r.id)&&seenReqs.size>0);
     openReqs=rows;rows.forEach(r=>seenReqs.add(r.id));
     if(seenReqs.size===0)seenReqs.add("_init");
     drawReqMarkers();renderReqs();
-    const ring=rows.filter(r=>!r._early&&!alertedReqs.has(r.id)&&!skippedReqs.has(r.id)&&(seenInit||r._age<15*60000)&&(fresh.includes(r)||earlyReqs.has(r.id)));
+    const ring=quiet?[]:rows.filter(r=>!r._early&&!alertedReqs.has(r.id)&&!skippedReqs.has(r.id)&&(seenInit||r._age<15*60000)&&(fresh.includes(r)||earlyReqs.has(r.id)));
     rows.forEach(r=>{if(r._early)earlyReqs.add(r.id);});ring.forEach(r=>alertedReqs.add(r.id));
     if(ring.length&&!showIncoming2(ring[0]))playAlert(false);
     if(openSheet==="sh-incoming"&&incReq&&!rows.find(r=>r.id===incReq.id)){hideSheet();toast(t("incGone"));incReq=null;}
@@ -923,9 +956,10 @@ function updateBadge(){try{const n=(helperState.on&&!active&&!job)?openReqs.leng
   else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
   else if(navigator.setAppBadge)navigator.setAppBadge(0).catch(()=>{});}catch(e){}}
 updateBadge();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updateBadge();});
-function renderReqs(){const show=isHelper()&&helperState.on&&!active&&!job;updateBadge();
+function renderReqs(){const show=isHelper()&&!active&&!job;updateBadge();
   $("#reqs").classList.add("hidden");
-  $("#btn-offers").classList.toggle("hidden",!show);$("#topbar").classList.toggle("offers-on",show);
+  $("#btn-offers").classList.toggle("hidden",!show);$("#btn-offers").classList.toggle("quiet",!helperState.on);
+  $("#offers-quiet").classList.toggle("hidden",!!helperState.on);$("#offers-quiet-t").textContent=t("offersQuiet");$("#topbar").classList.toggle("offers-on",show);
   $("#offers-count").textContent=openReqs.length?String(openReqs.length):"";$("#offers-count").classList.toggle("hidden",!openReqs.length);
   if(!show){if(openSheet==="sh-offers")hideSheet();return;}
   $("#req-list").innerHTML=openReqs.length?openReqs.map(r=>`<button class="req${r._new?" new":""}" data-id="${r.id}">
@@ -1377,7 +1411,7 @@ function makePc(callId,servers){const pc=new RTCPeerConnection({iceServers:serve
   pc.onconnectionstatechange=()=>{if(!call||call.pc!==pc)return;const st=pc.connectionState;
     if(st==="connected"){stopRing();clearTimeout(call.connTo);clearTimeout(call.ringTo);call.state="in-call";
       if(!call.startedAt){call.startedAt=Date.now();call.tick=setInterval(()=>{const s=Math.floor((Date.now()-call.startedAt)/1000);
-        $("#call-timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");},500);}
+        $("#call-timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");renderCallPill();},500);}
       setCallUi("in-call");}
     else if(st==="failed")failCall(t("callFailed"));};
   return pc;}
@@ -1414,14 +1448,19 @@ async function acceptCall(){if(!incoming)return;stopAlert();const inc=incoming;c
 function declineCall(){if(!incoming)return;sendSig("decline",null,incoming.id);hideIncoming();}
 function cleanupCall(){stopRing();if(!call)return;clearTimeout(call.ringTo);clearTimeout(call.connTo);clearInterval(call.tick);
   try{call.stream.getTracks().forEach(tr=>tr.stop());}catch(e){}try{call.pc.close();}catch(e){}
-  call=null;const a=$("#call-audio");if(a)a.srcObject=null;try{if(navigator.audioSession)navigator.audioSession.type="auto";}catch(e){}}
+  call=null;renderCallPill();const a=$("#call-audio");if(a)a.srcObject=null;try{if(navigator.audioSession)navigator.audioSession.type="auto";}catch(e){}}
 function endCall(silent){if(!call)return;sendSig("end",null,call.id);cleanupCall();if(openSheet==="sh-call")hideSheet();if(!silent)toast(t("callEnded"));}
 function failCall(msg){cleanupCall();if(openSheet==="sh-call")hideSheet();toast(msg,"err");}
+/* during a call the call screen can be put away: a green pill at the top brings it back */
+function callTimeTxt(){if(!call||!call.startedAt)return "";const s=Math.floor((Date.now()-call.startedAt)/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function renderCallPill(){const p=$("#call-pill");if(!p)return;const show=!!call&&openSheet!=="sh-call";p.classList.toggle("hidden",!show);
+  if(show)$("#call-pill-t").textContent=((match&&match.name)||"")+(call.startedAt?" · "+callTimeTxt():" · "+t(call.state==="calling"?"ringing":"connecting"));}
+function minimizeCall(){if(call&&openSheet==="sh-call")hideSheet();}
 function toggleMute(){if(!call)return;call.muted=!call.muted;call.stream.getAudioTracks().forEach(tr=>tr.enabled=!call.muted);setCallUi(call.state);}
 function setCallUi(st){if(!match)return;const name=match.name;
   $("#call-avatar").innerHTML=avatarHtml(match.person);$("#call-name").textContent=name;
   $("#call-state").textContent=st==="incoming"?t("incomingCall",{name}):st==="calling"?t("ringing"):st==="connecting"?t("connecting"):t("inCall",{name});
-  $("#call-timer").classList.toggle("hidden",st!=="in-call");
+  $("#call-timer").classList.toggle("hidden",st!=="in-call");$("#call-min").classList.toggle("hidden",st==="incoming");
   $("#call-actions").innerHTML=st==="incoming"
     ?`<button class="round red" id="cl-decline" aria-label="${esc(t("declineCall"))}">${IC.phoneDown}</button><button class="round green" id="cl-accept" aria-label="${esc(t("acceptCall"))}">${IC.phone}</button>`
     :`<button class="round ghost${call&&call.muted?" on":""}" id="cl-mute" aria-label="${esc(call&&call.muted?t("unmute"):t("mute"))}">${IC.mic}</button><button class="round red" id="cl-end" aria-label="${esc(t("endCall"))}">${IC.phoneDown}</button>`;
@@ -1667,7 +1706,7 @@ function wire(){
   $("#mm-profile").onclick=()=>showSheet("sh-myprofile");$("#mm-safety").onclick=()=>showSheet("sh-safetymenu");$("#mm-settings").onclick=()=>showSheet("sh-settings");
   $$("[data-menu-back]").forEach(b=>b.onclick=()=>showSheet("sh-menu"));
   $("#sh-menu .menu-user").onclick=()=>showSheet("sh-myprofile");
-  $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&(call||incoming))return;if(confirmResolve)settleConfirm(false);else hideSheet();};
+  $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}if(openSheet==="sh-call"&&incoming)return;if(confirmResolve)settleConfirm(false);else hideSheet();};
   $$("[data-close]").forEach(b=>b.addEventListener("click",()=>hideSheet()));
   $("#confirm-yes").onclick=()=>settleConfirm(true);$("#confirm-no").onclick=()=>settleConfirm(false);
   $$("#theme-seg button").forEach(b=>b.onclick=()=>{lsSet("theme",b.dataset.theme);applyTheme();});
@@ -1678,6 +1717,11 @@ function wire(){
     if(error){toast(t("tryAgain"),"err");return;}profile={...profile,first_name:n.slice(0,40)};renderUser();hideSheet();toast(t("saved"));};
   $("#mi-history").onclick=()=>{hideSheet();go("history");};
   $("#tile-history").onclick=()=>go("history");
+  $("#btn-history").onclick=()=>{hideSheet();go("history");};
+  $("#mm-history").onclick=()=>{hideSheet();go("history");};
+  $("#call-min").onclick=minimizeCall;
+  $("#call-pill").onclick=()=>{if(!call)return;setCallUi(call.state);showSheet("sh-call");};
+  $("#offers-go-on").onclick=()=>{hideSheet();const sw=$("#avail-switch");if(sw&&!sw.checked){sw.checked=true;setAvailable(true);}};
   $("#mi-helper").onclick=()=>{hideSheet();$("#tile-helper").click();};
   $("#tile-helper").onclick=openHelperSetup;
   $("#mi-install").onclick=openInstall;
@@ -1730,7 +1774,7 @@ function wire(){
     if(acc)respondCounter(acc.dataset.cacc,true);if(dec)respondCounter(dec.dataset.cdecl,false);});
   $("#btn-cancel-confirm").onclick=confirmCancel;
   $("#btn-locate").onclick=()=>{if(job)drawJobPin();else if(active)fitActive();else if(myPos)flyTo(myPos,15);else startLocation();};
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(openSheet==="sh-call"&&(call||incoming))return;if(confirmResolve)settleConfirm(false);else hideSheet();}});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(openSheet==="sh-call"&&call){minimizeCall();return;}if(openSheet==="sh-call"&&incoming)return;if(confirmResolve)settleConfirm(false);else hideSheet();}});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(active)pollActive();if(match){pollChat();pollSignals();}}});
   const qs=new URLSearchParams(location.search);if(qs.get("anywhere")==="1")lsSet("anywhere","1");if(qs.get("anywhere")==="0")lsSet("anywhere","0");
 }
