@@ -83,7 +83,7 @@ new app is finished, and then the new app replaces it. The old live version stay
     - The **Geist** font, self-hosted.
     - A full-screen map with floating cards. On wide screens, the panels sit beside the map.
     - The map is **OpenFreeMap** vector tiles (MapLibre GL), styled to match. OSM raster tiles are the fallback.
-30. **Dark by default**, with Light and Match phone options. The map follows the theme.
+30. **Light by default** (changed by Noor after Stage 1), with Dark and Match phone options. The map follows the theme.
 31. **Web app (PWA) now**, with an install prompt. It is built to be store-ready (Capacitor) later.
 32. **English at launch.** All text lives in one string table, ready for French.
 33. **Name:** RoadMate for now. A shortlist of names is made before launch.

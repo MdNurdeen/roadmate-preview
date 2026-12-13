@@ -4,7 +4,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s1.1";
+const APP_VERSION="2.0-s1.2";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -111,7 +111,7 @@ function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
 function settleConfirm(v){if(confirmResolve){const r=confirmResolve;confirmResolve=null;hideSheet();r(v);}}
 
 /* ---------- theme ---------- */
-function themePref(){return lsGet("theme","dark");}
+function themePref(){return lsGet("theme","light");}
 function isLight(){const p=themePref();return p==="light"||(p==="system"&&matchMedia("(prefers-color-scheme: light)").matches);}
 function applyTheme(){const light=isLight();document.documentElement.classList.toggle("light",light);
   document.querySelector('meta[name="theme-color"]').content=light?"#eef0f4":"#070b12";
