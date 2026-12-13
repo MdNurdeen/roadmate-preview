@@ -1,24 +1,21 @@
-// RoadMate redesign service worker (r55).
-// Isolated cache series "roadmate-design-*" so the redesign can never
-// poison the live app's cache or update checks, and vice versa.
-// Shell files are network-first; live data always comes from network.
-// r53: the preview site shares the live app's origin, so it uses its
-// own cache names; neither can delete or poison the other's caches.
-const PREFIX = self.registration.scope.includes("/roadmate-preview/") ? "roadmate-preview-" : "roadmate-design-";
-const CACHE = PREFIX + "r55";
-const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png"];
-
-async function fetchNoStore(url) {
-  return fetch(url, { cache: "no-store", credentials: "same-origin" });
-}
+// RoadMate service worker (new app, built from scratch Dec 2026).
+// Network-first for the app's own files, with an offline fallback.
+// Live data (Supabase, map tiles, routing, CDNs) is never cached here.
+// The preview site and the live app share an origin, so each uses its
+// own cache prefix and never touches the other's caches.
+const PREFIX = self.registration.scope.includes("/roadmate-preview/") ? "rm2-preview-" : "rm2-";
+const CACHE = PREFIX + "s1";
+const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./strings.js", "./fonts/geist-latin.woff2",
+  "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png",
+  "./terms.html", "./privacy.html", "./legal.css"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await Promise.allSettled(SHELL.map(async (path) => {
       const url = new URL(path, self.registration.scope).href;
-      const response = await fetchNoStore(url);
-      if (response && response.ok) await cache.put(path, response.clone());
+      const response = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+      if (response && response.ok) await cache.put(url, response.clone());
     }));
     await self.skipWaiting();
   })());
@@ -41,34 +38,26 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-  // Never cache API / realtime / map tiles / CDN scripts.
   if (url.origin !== self.location.origin) return;
-
-  const isShell = e.request.mode === "navigate"
-    || url.pathname.endsWith("/")
-    || url.pathname.endsWith("/index.html")
-    || url.pathname.endsWith("/manifest.json")
-    || url.pathname.endsWith("/icon.svg")
-    || url.pathname.endsWith("/sw.js");
-
-  if (isShell) {
-    e.respondWith((async () => {
-      try {
-        const response = await fetchNoStore(e.request.url);
-        if (response && response.ok
-            && (e.request.mode === "navigate" || url.pathname.endsWith("/index.html") || url.pathname.endsWith("/"))) {
-          const cache = await caches.open(CACHE);
-          await cache.put("./index.html", response.clone());
-        }
-        return response;
-      } catch (_) {
-        const cached = await caches.match("./index.html", { ignoreSearch: true })
-          || await caches.match(e.request, { ignoreSearch: true });
-        if (cached) return cached;
-        throw _;
+  if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  e.respondWith((async () => {
+    try {
+      const response = await fetch(e.request, { cache: "no-store" });
+      if (response && response.ok) {
+        const cache = await caches.open(CACHE);
+        const key = e.request.mode === "navigate" ? new URL("./index.html", self.registration.scope).href : url.origin + url.pathname;
+        cache.put(key, response.clone()).catch(() => {});
       }
-    })());
-  }
+      return response;
+    } catch (err) {
+      const cache = await caches.open(CACHE);
+      const hit = e.request.mode === "navigate"
+        ? await cache.match(new URL("./index.html", self.registration.scope).href)
+        : await cache.match(url.origin + url.pathname);
+      if (hit) return hit;
+      throw err;
+    }
+  })());
 });
 
 // Push notifications (Phase 2 alert shifts). Payload carries help type,
@@ -88,7 +77,7 @@ function safeNotificationUrl(raw) {
 }
 
 self.addEventListener("push", (e) => {
-  let data = { title: "RoadMate", body: "A driver near you needs help.", url: "./?view=offers" };
+  let data = { title: "RoadMate", body: "Someone near you needs help.", url: "./?view=offers" };
   try {
     const raw = e.data.json();
     // Hybrid declarative payload: nested notification is the iOS
@@ -104,7 +93,7 @@ self.addEventListener("push", (e) => {
     delete data.notification; delete data.web_push; delete data.mutable;
   } catch (_) {}
   data.title = String(data.title || "RoadMate").slice(0, 80);
-  data.body = String(data.body || "A driver near you needs help.").slice(0, 240);
+  data.body = String(data.body || "Someone near you needs help.").slice(0, 240);
   data.url = safeNotificationUrl(data.url);
   const pingClients = clients.matchAll({ type: "window", includeUncontrolled: true })
     .then((list) => list.forEach((c) => c.postMessage({
