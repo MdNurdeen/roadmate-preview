@@ -714,3 +714,5 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .inc-ago2{display:none;font-style:normal}
 #sh-incoming.multi .inc-live .ago{display:none}
 #sh-incoming.multi .inc-ago2{display:inline}
+/* s5.23: "Use the app" sits on its own row above the photo, not on top of it */
+.call-sheet .call-min{position:static;align-self:flex-start;margin:0 0 10px}
