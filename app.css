@@ -752,3 +752,10 @@ html:not(.light) .pill.badge-winter_hero{background:rgba(80,190,230,.15);color:#
 .photo-view button{position:absolute;top:calc(14px + var(--safe-t));right:14px;width:42px;height:42px;padding:10px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff}
 .photo-view button svg{width:100%;height:100%}
 #job-person .oo-photo{margin-top:10px}
+
+/* "I've arrived" as a chip on the Arrived step */
+.timeline .l{flex:1;min-width:0}
+.tl-chip{align-self:center;flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 11px;border-radius:18px;
+  background:var(--amber-soft);color:var(--amber-text);font-size:13.5px;font-weight:600;white-space:nowrap;box-shadow:inset 0 0 0 1.5px var(--amber)}
+.tl-chip svg{width:16px;height:16px}
+.tl-chip:active{transform:scale(.97)}

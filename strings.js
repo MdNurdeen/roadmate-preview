@@ -140,7 +140,7 @@ window.STRINGS={en:{
   taken:"Sorry, someone else already took this request.",accepted:"You're helping {name}. Head over when it's safe.",
   jobComing:"Heading to {name}",jobArrived:"You're with {name}",
   jtAcceptT:"You accepted",jtAcceptS:"{name} has been told you're coming",jtWayT:"On the way",jtWayS:"Your live location is shared",
-  jtArriveT:"Arrived",jtArriveS:"Tap \"I've arrived\" when you're there",jtDoneT:"Done",jtDoneS:"Confirm when the job is done",
+  jtArriveT:"Arrived",jtArriveS:"Tap when you get there",jtDoneT:"Done",jtDoneS:"Confirm when the job is done",
   navigate:"Navigate",navigateWith:"Navigate with",imHere:"I've arrived",arrivedSent:"{name} has been told you've arrived.",
   gearMsgTitle:"Bring the right gear",gearMsgText:"This job needs {gear}. {tip}",
   tips:{battery:"Booster cables are sold at most gas stations and at Canadian Tire.",tire:"Check that they have a spare tire before you go.",fuel:"You can buy a fuel can at most gas stations. Get the fuel on your way.",lockout:"Only help with a car that belongs to the person asking.",tow:"Only pull a car free with a proper tow strap. Never tow on public roads."},
