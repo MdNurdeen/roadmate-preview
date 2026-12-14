@@ -1221,13 +1221,14 @@ function renderJob(){if(!job||view!=="job")return;const name=jobPerson.first_nam
   const steps=[["jtAcceptT","jtAcceptS"],["jtWayT","jtWayS"],["jtArriveT","jtArriveS"],["jtDoneT","jtDoneS"]];
   const cur=job.arrived_at?4:st>=3?3:2;
   $("#job-timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<cur?"done":n===cur?"now":"";
-    return `<li class="${cls}"><span class="b">${n<cur?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=cur+1?`<span>${esc(t(s[1],{name}))}</span>`:""}</span></li>`;}).join("");
+    const chip=n===3&&!job.arrived_at?`<button class="tl-chip" id="job-arrived" type="button">${IC.pin}<span>${esc(t("imHere"))}</span></button>`:"";
+    return `<li class="${cls}"><span class="b">${n<cur?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=cur+1?`<span>${esc(t(s[1],{name}))}</span>`:""}</span>${chip}</li>`;}).join("");
   let acts;
   if(job.arrived_at&&!job.done_by_helper_at&&!job.done_by_requester_at)
     acts=`<button class="btn done-big" id="job-done">${IC.check}<span>${esc(t("markDone"))}</span></button>
       <div class="row2"><button class="btn ghost" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navShort"))}</button><button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
   else{acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
-    acts+=`<div class="row2">${!job.arrived_at?`<button class="btn ghost" id="job-arrived">${esc(t("imHere"))}</button>`:""}<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;}
+    acts+=`<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button>`;}
   $("#job-actions").innerHTML=acts;
   $("#job-nav").onclick=openNav;$("#job-cancel").onclick=()=>openCancel(true);
   if($("#job-arrived"))$("#job-arrived").onclick=markArrivedHelper;
