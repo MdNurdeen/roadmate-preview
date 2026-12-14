@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.09-p";
+const APP_VERSION="3.10-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -1450,7 +1450,7 @@ updateBadge();document.addEventListener("visibilitychange",()=>{if(document.visi
 function renderReqs(){const show=isHelper()&&!active&&!job;updateBadge();
   const onHome=show&&!!helperState.on;
   $("#reqs").classList.toggle("hidden",!onHome);
-  $("#btn-offers").classList.toggle("hidden",!show||onHome);$("#btn-offers").classList.toggle("quiet",!helperState.on);
+  $("#btn-offers").classList.toggle("hidden",!show||(onHome&&!openReqs.length));   /* always reachable when there is an offer */$("#btn-offers").classList.toggle("quiet",!helperState.on);
   $("#offers-quiet").classList.toggle("hidden",!!helperState.on);$("#offers-quiet-t").textContent=t("offersQuiet");$("#topbar").classList.toggle("offers-on",show);
   $("#offers-count").textContent=openReqs.length?String(openReqs.length):"";$("#offers-count").classList.toggle("hidden",!openReqs.length);$("#btn-offers").classList.toggle("has",openReqs.length>0);
   if(!show){if(openSheet==="sh-offers")hideSheet();return;}
