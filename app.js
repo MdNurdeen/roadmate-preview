@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.06-p";
+const APP_VERSION="3.07-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -728,13 +728,14 @@ function startActive(){go("active");drawAreas([]);clearPin();drawPin(false);
 function stopActive(){stopMatch();clearInterval(timers.req);clearInterval(timers.loc);clearInterval(timers.myloc);
   active=null;helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
   drawHelper();drawRoute();clearPin();refreshHelpers();go("home");}
-async function pollActive(){if(!active)return;const id=active.id,was=active.status,prevArrived=active.arrived_at,prevDoneH=active.done_by_helper_at;pollCounters();
+async function pollActive(){if(!active)return;const id=active.id,was=active.status,prevArrived=active.arrived_at,prevDoneH=active.done_by_helper_at,prevDoneR=active.done_by_requester_at;pollCounters();
   try{const {data,error}=await sb.from("help_requests").select("*").eq("id",id).maybeSingle();
     if(error||!data||!active||active.id!==id)return;
     active=data;
     if(isStale(data)){expireReq(data);stopActive();return;}
     if(data.arrived_at&&!(prevArrived)){chime();}
     const justDoneH=data.done_by_helper_at&&!prevDoneH&&!data.done_by_requester_at;
+    if(prevDoneR&&!data.done_by_requester_at&&data.status==="accepted"){chime();toast(t("notDoneBy",{name:(helperProfile&&helperProfile.first_name)||t("yourHelper")}));}
     if(data.status==="accepted"&&was!=="accepted"){chime();reqCounters=[];setSheet("peek",false);onAccepted(true);}
     else if(data.status==="open"&&was==="accepted"){stopMatch();toast(t("helperCancelled"));helperProfile=null;helperVehicle=null;helperPos=null;routeInfo=null;
       clearInterval(timers.loc);clearInterval(timers.myloc);drawHelper();drawRoute();fitActive();}
@@ -802,10 +803,11 @@ function renderActive(){if(!active||view!=="active")return;if(user&&lsGet("lastJ
     return `<li class="${cls}"><span class="b">${n<st?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=st+1?`<span>${esc(t(s[1],{name:name||"A helper"}))}</span>`:""}</span></li>`;}).join("");
   /* actions */
   const canDone=st>=2&&!active.done_by_requester_at&&!active.done_by_helper_at;   /* if they already said done, the question box below has the button */
-  const acts=[`<button class="btn ghost" id="act-cancel">${esc(t("cancel"))}</button>`,`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("showMap"))}</button>`];
-  $("#act-actions").innerHTML=acts.join("");
+  const doneMarked=!!(active.done_by_requester_at||active.done_by_helper_at);
+  const acts=[doneMarked?"":`<button class="btn ghost" id="act-cancel">${esc(t("cancel"))}</button>`,`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("showMap"))}</button>`];
+  $("#act-actions").innerHTML=acts.join("");$("#act-actions").classList.toggle("one",doneMarked);
   $("#act-donebtn").innerHTML=canDone?`<button class="btn done-big" id="act-done-btn">${IC.check}<span>${esc(t("markDone"))}</span></button>`:"";
-  $("#act-cancel").onclick=()=>openCancel(false);
+  if($("#act-cancel"))$("#act-cancel").onclick=()=>openCancel(false);
   if($("#act-done-btn"))$("#act-done-btn").onclick=()=>markDone(false);
   $("#act-done").innerHTML=doneBoxHtml(active,"requester",name);
   if(active.status==="accepted")startMatch();renderContact();
@@ -825,14 +827,20 @@ async function confirmCancel(){const btn=$("#btn-cancel-confirm");
   if(cancelHelper&&job){btn.disabled=true;
     try{const {data,error}=await sb.rpc("helper_cancel_request",{p_id:job.id,p_reason:cancelReason||"Other",p_note:$("#cancel-note").value.trim()||null});
       const row=Array.isArray(data)?data[0]:data;if(error||!row)throw error||new Error("x");
-      hideSheet();endJob(t("helperCancelled2"));}catch(e){toast(t("cancelFailed"),"err");}finally{btn.disabled=false;}return;}
+      hideSheet();endJob(t("helperCancelled2"));}catch(e){toast(t(/marked done/.test(String(e&&e.message))?"cantCancelDone":"cancelFailed"),"err");}finally{btn.disabled=false;}return;}
   if(!active)return;btn.disabled=true;
   try{const {data,error}=await sb.rpc("cancel_help_request",{p_id:active.id,p_reason:cancelReason||"Other",p_note:$("#cancel-note").value.trim()||null});
     const row=Array.isArray(data)?data[0]:data;
     if(error||!row||row.status!=="cancelled")throw error||new Error("not cancelled");
     hideSheet();stopActive();
-  }catch(e){toast(t("cancelFailed"),"err");}
+  }catch(e){toast(t(/marked done/.test(String(e&&e.message))?"cantCancelDone":"cancelFailed"),"err");}
   finally{btn.disabled=false;}}
+/* "Not yet": clear the other person's done mark (Cancel comes back), then open the chat to talk it over */
+async function notDoneYet(isJob){const r=isJob?job:active;if(!r)return;
+  try{const {data,error}=await sb.rpc("not_done_yet",{p_request:r.id});
+    if(!error&&data){if(isJob&&job&&job.id===data.id){job={...job,...data};renderJob();}
+      else if(!isJob&&active&&active.id===data.id){active={...active,...data};renderActive();}}}catch(e){}
+  stopAlert();openChat();}
 async function markDone(skipAsk){if(!active)return;
   if(!skipAsk&&!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
   try{const row=await confirmDoneFor(active,(helperProfile&&helperProfile.first_name)||"");
@@ -1599,6 +1607,7 @@ async function pollJob(){if(!job)return;const id=job.id;
     if(data.status==="open"||data.helper_id!==user.id){endJob(t("helperCancelled2"));return;}
     if(!data.arrived_at&&localArrived[data.id])data.arrived_at=localArrived[data.id];
     const justDoneR=data.done_by_requester_at&&!job.done_by_requester_at&&!data.done_by_helper_at;
+    if(job.done_by_helper_at&&!data.done_by_helper_at){chime();toast(t("notDoneBy",{name:jobPerson.first_name||""}));}
     if(Number(data.offer_amount)!==Number(job.offer_amount)&&!priceReqs.some(r=>r.status==="accepted"&&Number(r.to_amount)===Number(data.offer_amount))){chime();toast(t("priceChangedBy",{name:jobPerson.first_name||"",p:money(data.offer_amount)}));}
     job=data;if(!jobRoute||Date.now()-jobRouteAt>30000)fetchJobRoute();renderJob();
     if(justDoneR)doneAlert(jobPerson.first_name||"",true);}catch(e){}}
@@ -1638,9 +1647,9 @@ function renderJob(){if(!job||view!=="job")return;if(user&&lsGet("lastJob:"+user
   if(canDoneJ)
     acts=`<div class="row2"><button class="btn ghost" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navShort"))}</button><button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
   else{acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
-    acts+=`<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button>`;}
+    if(!(job.done_by_helper_at||job.done_by_requester_at))acts+=`<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button>`;}
   $("#job-actions").innerHTML=acts;
-  $("#job-nav").onclick=openNav;$("#job-cancel").onclick=()=>openCancel(true);
+  $("#job-nav").onclick=openNav;if($("#job-cancel"))$("#job-cancel").onclick=()=>openCancel(true);
   if($("#job-arrived"))$("#job-arrived").onclick=markArrivedHelper;
   if($("#job-done"))$("#job-done").onclick=()=>markJobDone(false);
   $("#job-info").innerHTML=`<p class="note-pay">${IC.info}<span>${esc(t("payNoticeHelper",{name:(jobPerson&&jobPerson.first_name)||"the person you help"}))}</span></p>`;
@@ -2315,7 +2324,7 @@ $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}
   initSheet();
   $("#btn-waitlist").onclick=joinWaitlist;
   $("#act-contact").addEventListener("click",onContact);$("#job-contact").addEventListener("click",onContact);
-  const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))openChat();};
+  const doneClick=(e,isJob)=>{if(e.target.closest("[data-done-yes]")){isJob?markJobDone(true):markDone(true);}else if(e.target.closest("[data-done-no]"))notDoneYet(isJob);};
   $("#act-done").addEventListener("click",e=>doneClick(e,false));$("#job-donebox").addEventListener("click",e=>doneClick(e,true));
   $("#btn-offers").onclick=()=>{renderReqs();showSheet("sh-offers");};
   /* swipe the call card down to keep talking and use the app (same as "Use the app") */
