@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.01-p";
+const APP_VERSION="3.02-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -333,6 +333,8 @@ function flyTo(pos,zoom){if(!map||!pos)return;
 /* offers: a dashed line from me to the requester's area, so you can see where they are from you */
 let linkTo=null;
 function drawLink(to,fit,bottomPad){linkTo=to;if(!map||!to)return;
+  /* request view: only the road route is drawn, never the straight line */
+  if(view==="offer"){clearLink(true);if(fit)fitOffer();return;}
   if(!mapReady){map.once("style.load",()=>setTimeout(()=>{if(linkTo===to)drawLink(to,fit,bottomPad);},50));return;}const id="rm-link";
   if(!myPos){clearLink(true);if(fit)flyTo(to,14);return;}
   try{const data={type:"Feature",geometry:{type:"LineString",coordinates:[myPos,to]}};
