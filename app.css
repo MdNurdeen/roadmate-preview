@@ -220,6 +220,7 @@ h1>.vbadge.full{width:auto;height:24px;font-size:13px}
 .warn.green>svg{color:var(--green)}
 .note-pay{display:flex;gap:10px;font-size:12.5px;color:var(--text-3);line-height:1.45}
 .note-pay>svg{width:16px;height:16px;flex:none;margin-top:1px}
+.of-pay,.inc-pay{padding:0 4px}
 
 /* avatars */
 .avatar{width:40px;height:40px;border-radius:13px;flex:none;overflow:hidden;background:var(--card-3);display:grid;place-items:center;

@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=3.03-p">
+<link rel="stylesheet" href="app.css?v=3.04-p">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -102,8 +102,9 @@
         <div class="amount hidden" id="amount-free"><span class="free" data-t="free"></span></div>
         <button class="step" id="price-plus" aria-label="Raise price">+</button>
       </div>
-      <div class="price-foot"><label class="toggle"><input type="checkbox" id="price-free"><span data-t="freeToggle"></span></label><span id="price-extra"></span></div>
+      <div class="price-foot" id="price-extra-row"><span id="price-extra"></span></div>
     </div>
+    <p class="note-pay" id="price-pay"></p>
     <div class="field"><label for="car" data-t="yourCar"></label><input class="input" id="car" maxlength="60" autocomplete="off"></div>
     <div class="field"><label data-t="photoLabel"></label>
       <input type="file" id="req-photo" accept="image/*" class="sr" tabindex="-1" aria-hidden="true">
@@ -556,7 +557,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=3.03-p" defer></script>
-<script src="app.js?v=3.03-p" defer></script>
+<script src="strings.js?v=3.04-p" defer></script>
+<script src="app.js?v=3.04-p" defer></script>
 </body>
 </html>
