@@ -9,14 +9,14 @@
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="RoadMate">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=s5.27">
+<link rel="stylesheet" href="app.css?v=s5.52">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -35,7 +35,6 @@
   <div class="brand-pill"><span class="mark" data-ic="mark"></span><span data-t="appName"></span></div>
   <button class="offers-btn hidden" id="btn-offers" aria-label="Offers near you"><span class="ic" data-ic="handshake"></span><span data-t="offersBtn"></span><i class="cnt" id="offers-count"></i></button>
   <div class="spacer"></div>
-  <button class="top-history" id="btn-history" aria-label="History" data-ic="clock"></button>
   <button class="avatar" id="btn-menu" aria-label="Menu"></button>
 </header>
 <button class="call-pill hidden" id="call-pill" aria-label="Back to the call"><span class="dot"></span><span id="call-pill-t"></span></button>
@@ -54,7 +53,7 @@
     <div class="availability" id="availability"><span class="dot"></span><span class="txt" id="availability-txt"></span></div>
     <div class="avail-card hidden" id="avail-card">
       <div class="avail-row">
-        <div class="t"><b data-t="availTitle"></b><span id="avail-sub"></span></div>
+        <span class="storm-ic hidden" id="avail-storm-ic" data-ic="snow"></span><div class="t"><b id="avail-title" data-t="availTitle"></b><span id="avail-sub"></span></div>
         <label class="toggle big"><input type="checkbox" id="avail-switch" aria-label="Available to help"></label>
       </div>
       <div class="avail-row notify-row hidden" id="notify-row">
@@ -93,9 +92,12 @@
       <div class="t"><span class="eyebrow" data-t="step2"></span><h2 data-t="checkAndSend"></h2></div>
     </div>
     <div class="summary" id="sum-type"></div>
-    <div class="summary" id="sum-loc"><span class="ic" data-ic="pin"></span><span class="t"><b id="loc-title" data-t="yourLocation"></b><span id="loc-txt"></span></span><button class="link hidden" id="loc-mine" type="button" data-t="useMyLocation"></button></div>
-    <div class="loc-search"><span class="ic" data-ic="search"></span><input class="input" id="loc-q" type="search" autocomplete="off" enterkeyhint="search" aria-autocomplete="list" aria-controls="loc-res">
-      <div class="loc-res hidden" id="loc-res" role="listbox"></div></div>
+    <div class="field loc-field" id="sum-loc"><label for="loc-q" id="loc-title" data-t="locFieldLabel"></label>
+      <div class="loc-search"><span class="ic" data-ic="pin"></span><input class="input" id="loc-q" type="text" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="loc-res">
+        <button class="loc-clear hidden" id="loc-clear" type="button" aria-label="Clear" data-ic="x"></button>
+        <button class="loc-mine" id="loc-mine" type="button"><span data-ic="locate"></span><span data-t="useMyLocationShort"></span></button>
+        <div class="loc-res hidden" id="loc-res" role="listbox"></div></div>
+      <span class="tiny faint" id="loc-txt"></span></div>
     <div class="price">
       <div class="price-foot"><span class="eyebrow" data-t="yourOffer"></span><span id="price-hint"></span></div>
       <div class="price-row">
@@ -170,53 +172,109 @@
   </section>
 
   <!-- history -->
-  <section class="view hidden" id="v-history">
-    <div class="view-head">
-      <button class="back" data-back aria-label="Back" data-ic="back"></button>
-      <div class="t"><h2 data-t="historyTitle"></h2></div>
-    </div>
-    <div id="history-list" class="menu-list"></div>
-  </section>
+  <section class="view hidden" id="v-history"></section>
 </main>
 
 <!-- ============ sheets ============ -->
 <div class="scrim" id="scrim"></div>
 
-<aside class="sheet" id="sh-menu" aria-label="Menu">
-  <div class="grab"></div>
-  <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="menu-avatar"></div><div class="t"><b id="menu-name"></b><span class="small muted" id="menu-email"></span></div></div><div style="flex:1"></div><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+<aside class="sheet page" id="sh-history" aria-label="Your history">
+  <div class="page-bar"><button class="close" data-page-back="sh-menu" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="historyTitle"></h1>
+  <div class="hist-sum" id="hist-sum"></div>
+  <div id="history-list" class="hist-list"></div>
+</aside>
+
+<aside class="sheet page" id="sh-menu" aria-label="Account">
+  <div class="page-bar"><button class="close" data-close aria-label="Back to the map" data-ic="back"></button></div>
+  <div class="acct-id">
+    <div class="avatar lg" id="menu-avatar"></div>
+    <div class="t"><h1 id="menu-name"></h1><span id="menu-email"></span></div>
+  </div>
+  <div class="acct-stats" id="acct-stats"></div>
+  <section class="pg-sec">
+    <div class="pg-sec-h"><h3 data-t="acctRecent"></h3><button class="link" id="mm-history" type="button" data-t="seeAll"></button></div>
+    <div class="menu-list" id="acct-last"></div>
+  </section>
   <div class="menu-list main-menu">
-    <button class="menu-item" id="mm-history"><span data-ic="clock"></span><span class="t"><b data-t="historyTitle"></b><small data-t="mmHistorySub"></small></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mm-profile"><span data-ic="user"></span><span class="t"><b data-t="mmProfile"></b><small data-t="mmProfileSub"></small></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mm-safety"><span data-ic="shield"></span><span class="t"><b data-t="mmSafety"></b><small data-t="mmSafetySub"></small></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mm-help"><span data-ic="help"></span><span class="t"><b data-t="mmHelp"></b><small data-t="mmHelpSub"></small></span><span class="badge-n hidden" id="mm-help-n"></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mm-settings"><span data-ic="dots"></span><span class="t"><b data-t="mmSettings"></b><small data-t="mmSettingsSub"></small></span><span class="go" data-ic="back"></span></button>
   </div>
-  <button class="btn ghost" id="btn-signout"><span data-t="signOut"></span></button>
+  <button class="signout" id="btn-signout" type="button"><span data-t="signOut"></span></button>
 </aside>
 
-<aside class="sheet" id="sh-myprofile" aria-label="My profile">
-  <div class="grab"></div>
-  <div class="sheet-head"><button class="close sub-back" data-menu-back aria-label="Back" data-ic="back"></button><h2 data-t="mmProfile"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
-  <div class="menu-list">
-    <button class="menu-item" id="mi-profile"><span data-ic="user"></span><span class="t" data-t="editName"></span><span class="v" id="mi-name"></span></button>
-    <button class="menu-item" id="mi-me"><span data-ic="star"></span><span class="t" data-t="ratingsBadges"></span><span class="v" id="mi-me-v"></span></button>
-    <button class="menu-item" id="mi-history"><span data-ic="clock"></span><span class="t" data-t="historyTitle"></span><span class="v" id="mi-history-v"></span></button>
-    <button class="menu-item" id="mi-helper"><span data-ic="handshake"></span><span class="t" data-t="helperTitle"></span></button>
+<aside class="sheet page" id="sh-help" aria-label="Help">
+  <div class="page-bar"><button class="close" data-page-back="sh-menu" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="helpPageTitle"></h1>
+  <div class="help-body">
+    <button class="btn" id="help-new" type="button"><span data-ic="chat"></span><span data-t="helpNewBtn"></span></button>
+    <p class="tiny faint help-24" data-t="helpReplyTime"></p>
+    <div class="help-threads hidden" id="help-threads"><span class="menu-h" data-t="helpYourMsgs"></span><div id="help-thread-list" class="menu-list"></div></div>
+    <span class="menu-h" data-t="helpFaqTitle"></span>
+    <div class="faq" id="help-faq"></div>
+    <p class="tiny faint" data-t="helpEmergency"></p>
   </div>
 </aside>
 
-<aside class="sheet" id="sh-safetymenu" aria-label="Safety">
-  <div class="grab"></div>
-  <div class="sheet-head"><button class="close sub-back" data-menu-back aria-label="Back" data-ic="back"></button><h2 data-t="mmSafety"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
-  <div class="menu-list">
-    <button class="menu-item" id="mi-trusted"><span data-ic="shield"></span><span class="t" data-t="trustedTitle"></span><span class="v" id="mi-trusted-v"></span></button>
-    <button class="menu-item" id="mi-blocks"><span data-ic="ban"></span><span class="t" data-t="blockedList"></span></button>
+<aside class="sheet page" id="sh-help-new" aria-label="Message RoadMate">
+  <div class="page-bar"><button class="close" data-help-back aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="helpNewTitle"></h1>
+  <div class="help-body">
+    <p class="small muted" data-t="helpContactSub"></p>
+    <span class="menu-h" data-t="helpTopicLabel"></span>
+    <div class="chips" id="help-topics"></div>
+    <div class="field hidden" id="help-job-row"><select class="input" id="help-job" aria-label="Attach a job (optional)"></select></div>
+    <div class="field"><label for="help-msg" data-t="helpMsgLabel"></label><textarea class="input" id="help-msg" maxlength="2000" rows="5"></textarea></div>
+    <button class="btn" id="help-send" type="button"><span data-t="helpSend"></span></button>
+    <p class="tiny faint" data-t="helpEmergency"></p>
   </div>
 </aside>
 
-<aside class="sheet" id="sh-settings" aria-label="Settings">
-  <div class="grab"></div>
-  <div class="sheet-head"><button class="close sub-back" data-menu-back aria-label="Back" data-ic="back"></button><h2 data-t="mmSettings"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+<aside class="sheet page" id="sh-help-chat" aria-label="Conversation">
+    <div class="sheet-head"><button class="close sub-back" data-help-back aria-label="Back" data-ic="back"></button><div class="hc-title"><h2 id="hc-topic"></h2><span class="th-st" id="hc-status"></span></div></div>
+  <div class="hc-thread" id="hc-thread"></div>
+  <div class="hc-compose" id="hc-compose">
+    <select class="input hidden" id="hc-job"></select>
+    <div class="hc-row"><textarea class="input" id="hc-input" rows="1" maxlength="2000"></textarea><button class="btn" id="hc-send" type="button" data-t="helpReply"></button></div>
+  </div>
+  <p class="tiny faint hidden" id="hc-closed" data-t="helpClosedNote"></p>
+</aside>
+
+<aside class="sheet page" id="sh-myprofile" aria-label="My profile">
+  <div class="page-bar"><button class="close" data-page-back="sh-menu" aria-label="Back" data-ic="back"></button></div>
+  <div class="prof-hero">
+    <div class="avatar xl" id="prof-avatar"></div>
+    <h1 id="prof-name"></h1>
+    <span class="small muted" id="prof-since"></span>
+    <div class="prof-rating" id="prof-rating"></div>
+    <div class="prof-badges" id="prof-badges"></div>
+  </div>
+  <section class="pg-sec hidden" id="prof-week-sec"><div class="pg-sec-h"><h3 data-t="weekTitle"></h3></div><div class="week-card" id="week-card"></div></section>
+  <div class="menu-list">
+    <button class="menu-item" id="mi-profile"><span data-ic="user"></span><span class="t" data-t="editName"></span><span class="v" id="mi-name"></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mi-me"><span data-ic="star"></span><span class="t" data-t="ratingsBadges"></span><span class="v" id="mi-me-v"></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mi-history"><span data-ic="clock"></span><span class="t" data-t="historyTitle"></span><span class="v" id="mi-history-v"></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mi-helper"><span data-ic="handshake"></span><span class="t" data-t="helperTitle"></span><span class="go" data-ic="back"></span></button>
+  </div>
+</aside>
+
+<aside class="sheet page" id="sh-safetymenu" aria-label="Safety">
+  <div class="page-bar"><button class="close" data-page-back="sh-menu" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="mmSafety"></h1>
+  <a class="sos-card" href="tel:911"><span class="ic" data-ic="phone"></span><span class="t"><b data-t="sosTitle"></b><span data-t="sosSub"></span></span><span class="sos-call" data-t="sosCall"></span></a>
+  <section class="pg-sec"><div class="pg-sec-h"><h3 data-t="safetyPeople"></h3></div>
+  <div class="menu-list">
+    <button class="menu-item" id="mi-trusted"><span data-ic="shield"></span><span class="t"><b data-t="trustedTitle"></b><small data-t="trustedRowSub"></small></span><span class="v" id="mi-trusted-v"></span><span class="go" data-ic="back"></span></button>
+    <button class="menu-item" id="mi-blocks"><span data-ic="ban"></span><span class="t"><b data-t="blockedList"></b><small data-t="blockedRowSub"></small></span><span class="go" data-ic="back"></span></button>
+  </div></section>
+  <p class="tiny faint" data-t="safetyDuringJob"></p>
+</aside>
+
+<aside class="sheet page" id="sh-settings" aria-label="Settings">
+  <div class="page-bar"><button class="close" data-page-back="sh-menu" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="mmSettings"></h1>
   <div class="menu-sec"><span class="menu-h" data-t="theme"></span>
   <div class="seg theme-seg" id="theme-seg" aria-label="Theme"><button data-theme="dark" data-t="themeDark"></button><button data-theme="light" data-t="themeLight"></button><button data-theme="system" data-t="themeSystem"></button></div></div>
   <div class="menu-list">
@@ -227,7 +285,6 @@
   <div class="menu-list">
     <a class="menu-item" href="terms.html" target="_blank" rel="noopener"><span data-ic="doc"></span><span class="t" data-t="terms"></span></a>
     <a class="menu-item" href="privacy.html" target="_blank" rel="noopener"><span data-ic="lock"></span><span class="t" data-t="privacy"></span></a>
-    <a class="menu-item hidden" id="mi-admin" href="admin.html"><span data-ic="lock"></span><span class="t" data-t="admin"></span></a>
   </div></div>
   <p class="tiny faint" style="text-align:center" id="app-version"></p>
 </aside>
@@ -337,9 +394,9 @@
   <div class="offers-list" id="req-list"></div>
 </aside>
 
-<aside class="sheet" id="sh-histdetail" aria-label="Request details">
-  <div class="grab"></div>
-  <div class="sheet-head"><h2 id="hd-title"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+<aside class="sheet page" id="sh-histdetail" aria-label="Request details">
+  <div class="page-bar"><button class="close" data-page-back="sh-history" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" id="hd-title"></h1>
   <div id="hd-body"></div>
 </aside>
 
@@ -383,7 +440,7 @@
   </div>
   <div class="chat-list" id="chat-list" aria-live="polite"></div>
   <div class="chips quick" id="chat-quick"></div>
-  <form class="chat-form" id="chat-form"><input class="input" id="chat-input" maxlength="500" autocomplete="off" enterkeyhint="send"><button class="btn slim" id="chat-send" aria-label="Send" data-ic="sendic"></button></form>
+  <form class="chat-form" id="chat-form"><button class="icon-btn chat-cam" id="chat-photo" type="button" aria-label="Send a photo" data-ic="camera"></button><input type="file" id="chat-photo-file" accept="image/*" class="sr" tabindex="-1" aria-hidden="true"><input class="input" id="chat-input" maxlength="500" autocomplete="off" enterkeyhint="send"><button class="btn slim" id="chat-send" aria-label="Send" data-ic="sendic"></button></form>
 </aside>
 
 <aside class="sheet center call-sheet" id="sh-call" role="dialog" aria-modal="true" aria-label="Call">
@@ -432,9 +489,40 @@
   <button class="btn ghost" id="btn-rt-skip"><span id="rt-skip-t" data-t="rateSkip"></span></button>
 </aside>
 
-<aside class="sheet" id="sh-trusted" aria-label="Trusted contact">
+<!-- becoming a Mate: intro, 3 steps, then review status or your Mate profile -->
+<aside class="sheet page" id="sh-mate" aria-label="Become a Mate">
+  <div class="page-bar"><button class="close" id="mate-back" aria-label="Back" data-ic="back"></button><span class="mate-step" id="mate-step"></span></div>
+  <div class="mate-body" id="mate-body"></div>
+  <div class="mate-foot" id="mate-foot"></div>
+  <input type="file" accept="image/*,application/pdf" id="mate-file" hidden>
+  <input type="file" accept="image/*" capture="user" id="mate-file-selfie" hidden>
+</aside>
+
+<!-- helpers from before the ID check: asked to get verified when they go online -->
+<aside class="sheet" id="sh-verify" aria-label="Get verified">
   <div class="grab"></div>
-  <div class="sheet-head"><h2 data-t="trustedTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <div class="sheet-head"><h2 data-t="verifyAskTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="muted small" data-t="verifyAskSub"></p>
+  <button class="btn" id="btn-verify-now"><span data-t="verifyAskNow"></span></button>
+  <button class="btn ghost" id="btn-verify-later"><span data-t="verifyAskLater"></span></button>
+</aside>
+
+<!-- the car a Mate is driving today, asked when going available -->
+<aside class="sheet" id="sh-car" aria-label="Your car">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2 data-t="carTitle"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+  <p class="muted small" data-t="carSub"></p>
+  <div class="field"><label for="car-make" data-t="carMake"></label><input class="input" id="car-make" maxlength="60" autocomplete="off"></div>
+  <div class="row2">
+    <div class="field"><label for="car-colour" data-t="carColour"></label><input class="input" id="car-colour" maxlength="30" autocomplete="off"></div>
+    <div class="field"><label for="car-plate" data-t="carPlate"></label><input class="input" id="car-plate" maxlength="12" autocomplete="off" style="text-transform:uppercase"></div>
+  </div>
+  <button class="btn" id="btn-car-go"><span data-t="carGo"></span></button>
+</aside>
+
+<aside class="sheet page" id="sh-trusted" aria-label="Trusted contact">
+  <div class="page-bar"><button class="close" data-page-back="sh-safetymenu" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="trustedTitle"></h1>
   <p class="muted small" data-t="trustedIntro"></p>
   <input class="input" id="tc-name" maxlength="40" autocomplete="off">
   <input class="input" id="tc-phone" maxlength="20" inputmode="tel" autocomplete="off">
@@ -442,15 +530,16 @@
   <button class="btn ghost hidden" id="btn-tc-clear"><span data-t="remove"></span></button>
 </aside>
 
-<aside class="sheet" id="sh-blocks" aria-label="Blocked people">
-  <div class="grab"></div>
-  <div class="sheet-head"><h2 data-t="blockedList"></h2><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+<aside class="sheet page" id="sh-blocks" aria-label="Blocked people">
+  <div class="page-bar"><button class="close" data-page-back="sh-safetymenu" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="blockedList"></h1>
   <div class="menu-list" id="blocks-list"></div>
 </aside>
 
-<aside class="sheet tall" id="sh-me" aria-label="Your profile">
-  <div class="grab"></div>
-  <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="me-avatar"></div><div class="t"><b id="me-name"></b><span class="small muted" id="me-sub"></span></div></div><div style="flex:1"></div><button class="close" data-close aria-label="Close" data-ic="x"></button></div>
+<aside class="sheet page" id="sh-me" aria-label="Your profile">
+  <div class="page-bar"><button class="close" data-page-back="sh-myprofile" aria-label="Back" data-ic="back"></button></div>
+  <h1 class="pg-title" data-t="ratingsBadges"></h1>
+  <div class="menu-user hidden"><div class="avatar md" id="me-avatar"></div><div class="t"><b id="me-name"></b><span class="small muted" id="me-sub"></span></div></div>
   <div id="me-body"></div>
 </aside>
 
@@ -467,7 +556,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=s5.27" defer></script>
-<script src="app.js?v=s5.27" defer></script>
+<script src="strings.js?v=s5.52" defer></script>
+<script src="app.js?v=s5.52" defer></script>
 </body>
 </html>
