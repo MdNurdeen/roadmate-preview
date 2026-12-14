@@ -323,6 +323,10 @@ html:not(.light) .map-fallback .maplibregl-canvas{filter:invert(1) hue-rotate(19
 .offers-btn>.cnt{font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--amber);color:var(--on-amber);font-size:12.5px;font-weight:700;display:grid;place-items:center}
 .offers-btn.quiet{border-color:var(--line);color:var(--text-2)}
 .offers-btn.quiet>.cnt{background:var(--line-2);color:var(--text)}
+/* An offer is waiting: filled amber with a soft pulse, even when not available */
+.offers-btn.has{background:var(--amber);border-color:var(--amber);color:var(--on-amber);animation:incPulse 1.8s ease-out infinite}
+.offers-btn.has>.ic{color:var(--on-amber)}
+.offers-btn.has>.cnt{background:var(--on-amber);color:var(--amber)}
 .fab-locate{position:fixed;z-index:10;right:12px;bottom:calc(var(--dock-h,300px) + 14px);transition:bottom .25s,opacity .2s}
 .fab-locate.tucked{opacity:0;pointer-events:none}
 /* the call shrinks to a pill above everything */
