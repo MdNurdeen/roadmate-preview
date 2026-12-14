@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.0-d3";
+const APP_VERSION="3.0-d4";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -1759,15 +1759,22 @@ async function pollPrice(id){if(!match||match.id!==id)return;
 function applyPrice(v){v=Number(v);if(job&&match&&job.id===match.id){job={...job,offer_amount:v};renderJob();}
   if(active&&match&&active.id===match.id){active={...active,offer_amount:v};renderActive();}
   if(match)match.req={...match.req,offer_amount:v};renderPriceBar();}
+function pcNeedsYes(v){if(!match)return true;const now=matchPrice();
+  return match.role==="requester"?v<now:v>now;}   /* the driver lowering it, or the Mate raising it */
+function pcLabel(){const v=Math.round(Number($("#pc-input").value));const b=$("#pc-send span");if(!b||!match)return;
+  b.textContent=(v>0&&v!==matchPrice()&&!pcNeedsYes(v))?t("updateBtn"):t("askPrice");}
 function renderPriceBar(){if(!match)return;$("#chat-price-v").textContent=money(matchPrice());
-  $("#chat-price-btn span").textContent=t("changePrice");$("#pc-send span").textContent=t("askPrice");}
+  $("#chat-price-btn span").textContent=t("changePrice");pcLabel();}
 function priceCardHtml(r){const mine=r.requested_by===user.id;const tm=new Date(r.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
   let foot="";
   if(r.status==="pending")foot=mine?`<div class="pc-foot"><span class="small muted">${esc(t("pcWaiting",{name:match.name}))}</span><button class="btn ghost slim" data-pc-wd="${r.id}">${esc(t("pcWithdraw"))}</button></div>`
     :`<div class="row2"><button class="btn ghost slim" data-pc-dec="${r.id}">${esc(t("pcDecline"))}</button><button class="btn slim" data-pc-acc="${r.id}">${esc(t("pcAccept",{p:money(r.to_amount)}))}</button></div>`;
-  else{const k={accepted:"pcAccepted",declined:"pcDeclined",withdrawn:"pcWithdrawn",superseded:"pcSuperseded",expired:"pcExpired"}[r.status]||"pcExpired";
+  else{const direct=r.status==="accepted"&&r.responded_by&&r.responded_by===r.requested_by;
+    const k=direct?"pcApplied":({accepted:"pcAccepted",declined:"pcDeclined",withdrawn:"pcWithdrawn",superseded:"pcSuperseded",expired:"pcExpired"}[r.status]||"pcExpired");
     foot=`<div class="pc-status ${r.status}">${r.status==="accepted"?IC.check:""}<span>${esc(t(k,{p:money(r.status==="accepted"?r.to_amount:r.from_amount)}))}</span></div>`;}
-  return `<div class="pc-card ${r.status}"><div class="pc-head"><span>${esc(mine?t("pcYouAsked"):t("pcTheyAsked",{name:match.name}))}</span><time>${esc(tm)}</time></div>
+  const up=Number(r.to_amount)>Number(r.from_amount),direct0=r.status==="accepted"&&r.responded_by&&r.responded_by===r.requested_by;
+  const head=direct0?(mine?t(up?"pcYouRaised":"pcYouLowered"):t(up?"pcTheyRaised":"pcTheyLowered",{name:match.name})):(mine?t("pcYouAsked"):t("pcTheyAsked",{name:match.name}));
+  return `<div class="pc-card ${r.status}"><div class="pc-head"><span>${esc(head)}</span><time>${esc(tm)}</time></div>
     <div class="pc-amt"><s>${esc(money(r.from_amount))}</s><span class="arr">→</span><b>${esc(money(r.to_amount))}</b></div>${foot}</div>`;}
 /* A LOWER price from the person who asked for help needs the helper's yes (Noor). The live backend only lets the
    helper send price requests, so this one travels as chat messages the app recognises:
@@ -1820,14 +1827,16 @@ async function answerCp(id,kind){const c=cpList().find(x=>x.id===id);if(!c||c.st
   else if(kind==="wd")await sendChat(t("cpWdMsg"));
   renderChat();renderContact();}
 let pcVal=0;
-function openPriceEdit(){pcVal=Math.max(5,matchPrice()+5);$("#pc-input").value=pcVal;$("#chat-price").classList.add("hidden");$("#chat-price-edit").classList.remove("hidden");}
+function openPriceEdit(){const now=matchPrice();pcVal=match&&match.role==="helper"?Math.max(0,now-5):Math.max(5,now+5);$("#pc-input").value=pcVal;pcLabel();$("#chat-price").classList.add("hidden");$("#chat-price-edit").classList.remove("hidden");}
 function closePriceEdit(){$("#chat-price-edit").classList.add("hidden");$("#chat-price").classList.remove("hidden");}
 async function sendPriceReq(){if(!match)return;const v=Math.round(Number($("#pc-input").value));
-  if(!(v>=1&&v<=1000)){toast(t("tryAgain"),"err");return;}if(v===matchPrice()){toast(t("pcSame"),"err");return;}
+  if(!(v>=0&&v<=1000)){toast(t("tryAgain"),"err");return;}if(v===matchPrice()){toast(t("pcSame"),"err");return;}
   const btn=$("#pc-send");btn.disabled=true;
   try{
     /* every change after matching is an agreement: it only takes effect when the other person accepts (v9) */
-    const {error}=await sb.rpc("request_price_change",{p_request:match.id,p_amount:v});if(error)throw error;
+    const {data,error}=await sb.rpc("request_price_change",{p_request:match.id,p_amount:v});if(error)throw error;
+    const row=Array.isArray(data)?data[0]:data;
+    if(row&&row.status==="accepted")applyPrice(row.to_amount);   /* in their favour: it's the new price now */
     closePriceEdit();await pollPrice(match.id);renderChat(true);}
   catch(e){toast((e&&e.message&&!/fetch|network/i.test(e.message))?e.message:t("pcFailed"),"err");}finally{btn.disabled=false;}}
 async function answerPrice(id,kind){if(!match)return;
@@ -2319,8 +2328,9 @@ $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}
   $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;incQueue=[];const b=$("#inc-accept");b.disabled=true;
     selReq=r;hideSheet();incReq=null;try{await acceptRequest(r.id);}finally{b.disabled=false;}};
   $("#chat-price-btn").onclick=openPriceEdit;$("#pc-cancel").onclick=closePriceEdit;$("#pc-send").onclick=sendPriceReq;
-  $("#pc-minus").onclick=()=>{$("#pc-input").value=Math.max(1,(Number($("#pc-input").value)||0)-5);};
-  $("#pc-plus").onclick=()=>{$("#pc-input").value=Math.min(1000,(Number($("#pc-input").value)||0)+5);};
+  $("#pc-minus").onclick=()=>{$("#pc-input").value=Math.max(0,(Number($("#pc-input").value)||0)-5);pcLabel();};
+  $("#pc-plus").onclick=()=>{$("#pc-input").value=Math.min(1000,(Number($("#pc-input").value)||0)+5);pcLabel();};
+  $("#pc-input").addEventListener("input",pcLabel);
   $("#chat-list").addEventListener("click",e=>{const b=e.target.closest("[data-pc-acc],[data-pc-dec],[data-pc-wd]");if(!b)return;b.disabled=true;
     answerPrice(b.dataset.pcAcc||b.dataset.pcDec||b.dataset.pcWd,b.dataset.pcAcc?"acc":b.dataset.pcDec?"dec":"wd");});
   $("#chat-list").addEventListener("click",e=>{const b=e.target.closest("[data-cp-acc],[data-cp-dec],[data-cp-wd]");if(!b)return;b.disabled=true;

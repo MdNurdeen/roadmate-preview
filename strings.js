@@ -59,7 +59,7 @@ window.STRINGS={en:{
   rateChangeOff:"Changing a rating isn't switched on yet.",hdYourRating:"Your rating",hdChangeRating:"Change",hdRateNow:"Rate {name}",
   hdChangeUntil:"You can change it until {d}.",hdNotRated:"You didn't rate {name}.",
   cpAccepted:"{name} accepted {p}. The price is updated.",cpDeclined:"{name} declined. The price stays {p}.",
-  pcYouAsked:"You asked to change the price",pcTheyAsked:"{name} asked to change the price",pcAccept:"Accept {p}",pcDecline:"Decline",pcWithdraw:"Withdraw",
+  pcYouAsked:"You asked to change the price",pcYouRaised:"You raised the price",pcYouLowered:"You lowered the price",pcTheyRaised:"{name} raised the price",pcTheyLowered:"{name} lowered the price",pcApplied:"New price {p}, applied right away",pcTheyAsked:"{name} asked to change the price",pcAccept:"Accept {p}",pcDecline:"Decline",pcWithdraw:"Withdraw",
   pcWaiting:"Waiting for {name}…",pcAccepted:"Agreed. The price is now {p}.",pcDeclined:"Declined. The price stays {p}.",pcWithdrawn:"Withdrawn",pcSuperseded:"Replaced by a newer request",pcExpired:"No longer active",
   pcSame:"That's already the agreed price.",pcNew:"{name} asked to change the price to {p}",pcFailed:"Couldn't change the price. Try again.",priceNow:"Price is now {p}",msgRead:"Read",readAt:"Read {t}",requestSentHelpOff:"Request sent. We turned off 'Available to help' while you get help.",
   helpersNear:"<b>{n} Mates</b> available near you",
