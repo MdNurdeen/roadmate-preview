@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=3.04-p">
+<link rel="stylesheet" href="app.css?v=3.06-p">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -87,32 +87,32 @@
       <button class="back" data-back aria-label="Back" data-ic="back"></button>
       <div class="t"><span class="eyebrow" data-t="step2"></span><h2 data-t="checkAndSend"></h2></div>
     </div>
-    <div class="summary" id="sum-type"></div>
+    <div class="rq">
+    <div class="rq-type" id="sum-type"></div>
     <div class="field loc-field" id="sum-loc"><label for="loc-q" id="loc-title" data-t="locFieldLabel"></label>
       <div class="loc-search"><span class="ic" data-ic="pin"></span><input class="input" id="loc-q" type="text" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="loc-res">
         <button class="loc-clear hidden" id="loc-clear" type="button" aria-label="Clear" data-ic="x"></button>
         <button class="loc-mine" id="loc-mine" type="button"><span data-ic="locate"></span><span data-t="useMyLocationShort"></span></button>
         <div class="loc-res hidden" id="loc-res" role="listbox"></div></div>
       <span class="tiny faint" id="loc-txt"></span></div>
-    <div class="price">
-      <div class="price-foot"><span class="eyebrow" data-t="yourOffer"></span><span id="price-hint"></span></div>
+    <div class="field rq-price">
+      <div class="rq-ptxt"><label for="price" data-t="yourOffer"></label><span id="price-hint"></span><span id="price-extra"></span></div>
       <div class="price-row">
         <button class="step" id="price-minus" aria-label="Lower price">−</button>
         <div class="amount" id="amount-wrap"><span>$</span><input id="price" inputmode="numeric" maxlength="4" aria-label="Offer in dollars"></div>
         <div class="amount hidden" id="amount-free"><span class="free" data-t="free"></span></div>
         <button class="step" id="price-plus" aria-label="Raise price">+</button>
       </div>
-      <div class="price-foot" id="price-extra-row"><span id="price-extra"></span></div>
     </div>
-    <p class="note-pay" id="price-pay"></p>
     <div class="field"><label for="car" data-t="yourCar"></label><input class="input" id="car" maxlength="60" autocomplete="off"></div>
-    <div class="field"><label data-t="photoLabel"></label>
+    <div class="field rq-photo"><label data-t="photoLabel" class="sr"></label>
       <input type="file" id="req-photo" accept="image/*" class="sr" tabindex="-1" aria-hidden="true">
       <button class="photo-add" id="btn-photo" type="button"><span class="ic" data-ic="camera"></span><span class="t"><b data-t="photoAdd"></b><span data-t="photoSub"></span></span></button>
       <div class="photo-thumb hidden" id="photo-thumb"><img alt=""><span class="t"><b data-t="photoAdded"></b><button class="link" id="btn-photo-change" type="button" data-t="photoChange"></button></span><button class="rm" id="btn-photo-rm" type="button" aria-label="Remove photo" data-ic="x"></button></div></div>
     <div class="field"><label for="note" data-t="noteLabel"></label><textarea class="input" id="note" maxlength="240"></textarea></div>
+    </div>
     <button class="btn" id="btn-send"><span data-t="sendRequest"></span></button>
-    <p class="note-pay"><span data-ic="info"></span><span data-t="payNotice"></span></p>
+    <p class="note-pay rq-pay" id="price-pay"></p>
   </section>
 
   <!-- active request -->
@@ -139,7 +139,6 @@
       <span class="tiny faint" data-t="plateNote"></span></div>
     <div class="field"><label data-t="canHelpWith"></label><div class="chips" id="hp-types"></div></div>
     <div class="field"><label data-t="gearCarry"></label><div class="chips" id="hp-gear"></div></div>
-    <label class="toggle"><input type="checkbox" id="hp-free"><span data-t="helpFree"></span></label>
     <label class="check"><input type="checkbox" id="hp-confirm"><span data-t="licenceCheck"></span></label>
     <button class="btn" id="btn-hp-save"><span data-t="saveHelper"></span></button>
     <div class="status hidden" id="hp-status" role="status"></div>
@@ -557,7 +556,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=3.04-p" defer></script>
-<script src="app.js?v=3.04-p" defer></script>
+<script src="strings.js?v=3.06b-p" defer></script>
+<script src="app.js?v=3.06-p" defer></script>
 </body>
 </html>

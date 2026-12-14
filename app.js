@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.04-p";
+const APP_VERSION="3.06-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -598,7 +598,8 @@ function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="t
 
 let priceVal=20,priceFree=false;
 function renderDetails(){if(!selType){go("type");return;}
-  $("#sum-type").innerHTML=`<span class="ic">${IC[selType.ic]}</span><span class="t"><b>${esc(selType.db)}</b><span>${esc(selType.price!=null?t("suggested",{p:"$"+selType.price})+(selType.extra?" "+t(selType.extra):""):t("otherNeedsNote"))}</span></span>`;
+  $("#sum-type").innerHTML=`<span class="ic">${IC[selType.ic]}</span><span class="t"><b>${esc(selType.db)}</b>${selType.price==null?`<span>${esc(t("otherNeedsNote"))}</span>`:""}</span><button class="link" type="button" id="sum-change">${esc(t("changeType"))}</button>`;
+  $("#sum-change").onclick=()=>go("type");
   $("#car").placeholder=t("carPh");$("#note").placeholder=t("notePh");$("#loc-q").placeholder=t("locSearchPh");
   if(!$("#car").value)$("#car").value=lsGet("car:"+user.id,"");
   pinMoved=false;pinLabel=null;locMine=false;pinAddr=null;revAt=null;closeLocMenu();pinPos=null;clearPin();$("#sum-loc").classList.remove("need");renderLocText();renderPrice();}
@@ -651,7 +652,7 @@ function renderPrice(){$("#amount-wrap").classList.toggle("hidden",priceFree);$(
   $("#price").value=String(priceVal);
   $("#price-minus").disabled=priceFree||priceVal<=5;$("#price-plus").disabled=priceFree||priceVal>=500;
   $("#price-hint").textContent=selType&&selType.price!=null?t("suggested",{p:"$"+selType.price}):"";
-  $("#price-extra").textContent=selType&&selType.extra&&!priceFree?t(selType.extra):"";$("#price-extra-row").classList.toggle("hidden",!$("#price-extra").textContent);
+  $("#price-extra").textContent=selType&&selType.extra&&!priceFree?t(selType.extra):"";$("#price-extra").classList.toggle("hidden",!$("#price-extra").textContent);
   $("#price-pay").innerHTML=`${IC.info}<span>${esc(t("payNotice"))}</span>`;}
 function stepPrice(d){priceVal=Math.max(5,Math.min(500,Math.round((priceVal+d)/5)*5));renderPrice();}
 
@@ -983,7 +984,6 @@ async function openHelperSetup(){go("helper");
   $("#hp-types").innerHTML=HELP_TYPES.filter(h=>h.id!=="other").map(h=>`<button class="chip${types.includes(h.id)?" on":""}" data-v="${h.id}">${esc(h.db)}</button>`).join("");
   $("#hp-gear").innerHTML=GEAR.map(g=>`<button class="chip${gear.includes(g)?" on":""}" data-v="${g}">${esc((S.gear||{})[g]||g)}</button>`).join("");
   $$("#hp-types .chip,#hp-gear .chip").forEach(b=>b.onclick=()=>b.classList.toggle("on"));
-  $("#hp-free").checked=!!(profile&&profile.free_help)||lsGet("free:"+user.id)==="1";
   $("#hp-confirm").checked=isHelper();hpClearNeed();
   try{const {data}=await sb.rpc("get_my_vehicle");const v=(Array.isArray(data)?data[0]:data)||{};
     if(!$("#hp-make").value)$("#hp-make").value=v.make||"";if(!$("#hp-colour").value)$("#hp-colour").value=v.colour||"";
@@ -998,7 +998,7 @@ function hpNeed(el,key){if(!el)return;el.classList.remove("shake");void el.offse
   if(key==="needType")el.addEventListener("click",e=>{if(e.target.closest(".chip"))clear();},{once:true});}
 async function saveHelper(){
   const make=$("#hp-make").value.trim(),colour=$("#hp-colour").value.trim(),plate=$("#hp-plate").value.trim().toUpperCase();
-  const types=$$("#hp-types .chip.on").map(b=>b.dataset.v),gear=$$("#hp-gear .chip.on").map(b=>b.dataset.v),free=$("#hp-free").checked;
+  const types=$$("#hp-types .chip.on").map(b=>b.dataset.v),gear=$$("#hp-gear .chip.on").map(b=>b.dataset.v),free=false;
   hpClearNeed();
   if(!make||!colour||!plate){hpNeed($("#hp-make").closest(".field"),"needCar");return;}
   if(!types.length){hpNeed($("#hp-types").closest(".field"),"needType");return;}
@@ -1039,7 +1039,7 @@ function renderMateTile(){const v=$("#tile-helper .v");if(!v)return;const s=mate
     mate.pending?t("mateTilePending"):s==="approved"?t("mateTileApproved"):s==="legacy"?t("mateTileLegacy"):s==="rejected"?t("mateTileRejected"):t("mateTileNone");}
 function openMate(why){showSheet("sh-mate");mateEdit=false;
   const s=mateStatus();
-  mateSel={types:myTypes().slice(),gear:myGear().slice(),free:!!(profile&&profile.free_help)||lsGet("free:"+user.id)==="1"};
+  mateSel={types:myTypes().slice(),gear:myGear().slice(),free:false};
   mateStep=mate&&mate.pending?"pending":(s==="approved"||s==="legacy"||(s===null&&isHelper()))?"profile":"intro";
   mateWelcome=why==="welcome";renderMate();$("#sh-mate").scrollTop=0;}
 let mateWelcome=false;
@@ -1052,8 +1052,7 @@ const typeList=()=>HELP_TYPES.filter(h=>h.id!=="other").map(h=>[h.id,h.db]);
 const gearList=()=>GEAR.map(g=>[g,(S.gear||{})[g]||g]);
 function mateHelpFields(){return `
   <div class="field"><label>${esc(t("canHelpWith"))}</label><div class="chips mate-chips" id="mt-types">${chipRow(typeList(),mateSel.types)}</div></div>
-  <div class="field"><label>${esc(t("gearCarry"))}</label><div class="chips mate-chips" id="mt-gear">${chipRow(gearList(),mateSel.gear)}</div></div>
-  <label class="toggle"><input type="checkbox" id="mt-free"${mateSel.free?" checked":""}><span>${esc(t("helpFree"))}</span></label>`;}
+  <div class="field"><label>${esc(t("gearCarry"))}</label><div class="chips mate-chips" id="mt-gear">${chipRow(gearList(),mateSel.gear)}</div></div>`;}
 function wireHelpFields(){
   $$("#mt-types .chip").forEach(b=>b.onclick=()=>{const on=b.classList.toggle("on");b.setAttribute("aria-pressed",on);
     mateSel.types=$$("#mt-types .chip.on").map(x=>x.dataset.v);const n=$("#mt-need");if(n)n.remove();});
@@ -1092,7 +1091,7 @@ function renderMate(){const body=$("#mate-body"),foot=$("#mate-foot"),stepEl=$("
     const tn=mateSel.types.map(id=>(HELP_TYPES.find(x=>x.id===id)||{}).db).filter(Boolean),gn=gearNames(mateSel.gear);
     h=`<h1 class="pg-title">${esc(t("mateS3Title"))}</h1><p class="muted small">${esc(t("mateS3Sub"))}</p>
       <div class="menu-list mate-sum">
-        <button class="menu-item" type="button" data-step="1"><span class="t"><small>${esc(t("mateHelpsWith"))}</small><b>${esc(tn.join(", "))}</b>${mateSel.free?`<small>${esc(t("mateFree"))}</small>`:""}</span><span class="go">${IC.back}</span></button>
+        <button class="menu-item" type="button" data-step="1"><span class="t"><small>${esc(t("mateHelpsWith"))}</small><b>${esc(tn.join(", "))}</b></span><span class="go">${IC.back}</span></button>
         <button class="menu-item" type="button" data-step="1"><span class="t"><small>${esc(t("mateGearLbl"))}</small><b>${esc(gn.length?gn.join(", "):t("mateNoGear"))}</b></span><span class="go">${IC.back}</span></button>
         <button class="menu-item" type="button" data-step="2"><span class="t"><small>${esc(t("mateIdPhotos"))}</small><span class="mate-thumbs">${MATE_DOCS.map(([k])=>isPdfDoc(mateDocs[k])?`<span class="pdf">${IC.doc}<i>PDF</i></span>`:`<img src="${esc(mateDocs[k]||"")}" alt="">`).join("")}</span></span><span class="go">${IC.back}</span></button>
       </div>
