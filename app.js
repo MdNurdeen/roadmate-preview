@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.03-p";
+const APP_VERSION="3.04-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -648,10 +648,11 @@ function useMyLocation(){closeLocMenu();$("#loc-q").blur();locMine=true;pinMoved
   if(!myPos){pinPos=null;startLocation();renderLocText();return;}
   pinPos=[...myPos];drawPin(true);renderLocText();}
 function renderPrice(){$("#amount-wrap").classList.toggle("hidden",priceFree);$("#amount-free").classList.toggle("hidden",!priceFree);
-  $("#price-free").checked=priceFree;$("#price").value=String(priceVal);
+  $("#price").value=String(priceVal);
   $("#price-minus").disabled=priceFree||priceVal<=5;$("#price-plus").disabled=priceFree||priceVal>=500;
   $("#price-hint").textContent=selType&&selType.price!=null?t("suggested",{p:"$"+selType.price}):"";
-  $("#price-extra").textContent=selType&&selType.extra&&!priceFree?t(selType.extra):"";}
+  $("#price-extra").textContent=selType&&selType.extra&&!priceFree?t(selType.extra):"";$("#price-extra-row").classList.toggle("hidden",!$("#price-extra").textContent);
+  $("#price-pay").innerHTML=`${IC.info}<span>${esc(t("payNotice"))}</span>`;}
 function stepPrice(d){priceVal=Math.max(5,Math.min(500,Math.round((priceVal+d)/5)*5));renderPrice();}
 
 /* ---------- photo of the problem ---------- */
@@ -1358,7 +1359,8 @@ function showIncoming2(r,soft,quiet){if(job||active||!helperState.on)return fals
   $("#inc-body").innerHTML=`<div class="inc-main"><span class="ic">${IC[ht.ic]}</span>
       <div class="t"><b>${esc(r.help_type)}</b><span>${IC.pin}${esc(t("incKmAway",{km:r._km.toFixed(1)}))}<i class="inc-ago2"> · ${esc(ago(r.reopened_at||r.created_at))}</i></span></div>
       <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
-    ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}`;
+    ${r._miss.length||r.note?`<div class="inc-extra">${r._miss.length?`<div class="g">${IC.info}<span>${esc(t("needsGear",{gear:gearNames(r._miss)[0]}))}</span></div>`:""}${r.note?`<div class="n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}</div>`:""}
+    <p class="note-pay inc-pay">${IC.info}<span>${esc(t("payNoticeInc"))}</span></p>`;
   $("#inc-accept").textContent=Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree");
   $("#inc-counter").classList.toggle("hidden",sqlV2===false);$(".inc-row").classList.toggle("one",sqlV2===false);
   showSheet("sh-incoming");$("#scrim").classList.remove("on");document.body.classList.add("inc-open");   /* the home card steps aside */   /* keep the map clear so you can see where it is */
@@ -1511,7 +1513,8 @@ function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._pe
     <div class="t"><b>${esc(r.help_type)}</b><span class="of-who"><span class="avatar xs">${avatarHtml(p)}</span>${esc(p.first_name||"")}${vb(p)}${(()=>{const st=rp?rp.stars:(Number(p.rating)>0&&Number(p.helps_given)>=3?Number(p.rating):null);return st?`<i class="of-stars">${IC.star}${esc(Number(st).toFixed(1))}</i>`:"";})()}</span>
       <span class="of-trip">${IC.car}<span>${esc(trip)}</span><span class="dim"> · ${esc(ago(r.reopened_at||r.created_at))}</span></span></div>
     <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
-    ${r._miss.length?`<div class="of-gear">${IC.info}<span>${esc(t("gearWarnShort",{gear:gearText(r._miss)}))}</span></div>`:""}`;
+    ${r._miss.length?`<div class="of-gear">${IC.info}<span>${esc(t("gearWarnShort",{gear:gearText(r._miss)}))}</span></div>`:""}
+    <p class="note-pay of-pay">${IC.info}<span>${esc(t("payNoticeHelper",{name:p.first_name||t("payThem")}))}</span></p>`;
   $("#of-body").innerHTML=body;
   /* below the buttons: the note, photo, the person's record and the privacy line */
   $("#of-more").innerHTML=`<div class="offer-one">
@@ -2356,8 +2359,7 @@ $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}
   $("#price-minus").onclick=()=>stepPrice(-5);$("#price-plus").onclick=()=>stepPrice(5);
   $("#price").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,3);e.target.value=v;priceVal=Math.min(500,Number(v)||0);
     $("#price-minus").disabled=priceVal<=5;$("#price-plus").disabled=priceVal>=500;});
-  $("#price").addEventListener("blur",()=>{if(priceVal<1){priceFree=true;priceVal=selType&&selType.price||20;}renderPrice();});
-  $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
+  $("#price").addEventListener("blur",()=>{if(priceVal<5)priceVal=5;priceFree=false;renderPrice();});
   $("#btn-send").onclick=sendRequest;
 $("#chat-photo").onclick=()=>$("#chat-photo-file").click();$("#chat-photo-file").onchange=sendChatPhoto;
 $("#loc-q").addEventListener("focus",()=>{const q=$("#loc-q");q.value="";$("#loc-clear").classList.add("hidden");$("#loc-mine").classList.remove("hidden");locHits=[];
