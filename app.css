@@ -472,6 +472,8 @@ body.inc-open #panel{transform:translateY(110%)!important;transition:transform .
 .rq>.loc-field>#loc-txt{font-size:12.5px}
 .rq>.loc-field.need>.loc-search>.input{box-shadow:none}
 .rq>.loc-field.need{background:var(--amber-soft)}
+.rq>.loc-field.out{background:var(--red-soft)}
+.rq>.loc-field.out>label,.rq>.loc-field.out>#loc-txt{color:var(--red);font-weight:560}
 .rq-type{display:flex;align-items:center;gap:12px}
 .rq-type>.ic{width:36px;height:36px;border-radius:10px;background:var(--amber-soft);color:var(--amber-text);display:grid;place-items:center;flex:none}
 .rq-type>.ic>svg{width:20px;height:20px}
@@ -530,6 +532,11 @@ html.light .step{background:var(--card)}
 .loc-hit.mine b{color:var(--amber-text)}
 .loc-hit span span{display:block;font-size:12.5px;color:var(--text-2)}
 .loc-msg{padding:12px;font-size:13.5px;color:var(--text-2)}
+.loc-out-msg{display:flex;gap:9px;align-items:flex-start;margin:2px 0 4px;border-radius:12px;background:var(--red-soft);color:var(--red);font-weight:560;line-height:1.4}
+.loc-out-msg>svg{width:17px;height:17px;flex:none;margin-top:1px}
+.loc-hit.out{opacity:.62}
+.loc-hit.out>svg{color:var(--text-3)}
+.loc-out-tag{display:block;font-style:normal;font-size:12px;font-weight:600;color:var(--red);margin-top:2px}
 .loc-field.need .input,.loc-field.need .input:placeholder-shown{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-soft)}
 .loc-field.need>label{color:var(--amber-text)}
 .loc-field.need #loc-txt{color:var(--amber-text);font-weight:600;font-size:13px}
