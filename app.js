@@ -746,16 +746,25 @@ async function openHelperSetup(){go("helper");
   $("#hp-gear").innerHTML=GEAR.map(g=>`<button class="chip${gear.includes(g)?" on":""}" data-v="${g}">${esc((S.gear||{})[g]||g)}</button>`).join("");
   $$("#hp-types .chip,#hp-gear .chip").forEach(b=>b.onclick=()=>b.classList.toggle("on"));
   $("#hp-free").checked=!!(profile&&profile.free_help)||lsGet("free:"+user.id)==="1";
-  $("#hp-confirm").checked=isHelper();setStatus("#hp-status","");
+  $("#hp-confirm").checked=isHelper();hpClearNeed();
   try{const {data}=await sb.rpc("get_my_vehicle");const v=(Array.isArray(data)?data[0]:data)||{};
     if(!$("#hp-make").value)$("#hp-make").value=v.make||"";if(!$("#hp-colour").value)$("#hp-colour").value=v.colour||"";
     if(!$("#hp-plate").value)$("#hp-plate").value=v.plate||"";}catch(e){}}
+/* missing-item warning: outline the item, say what's missing right under it, bring it into view */
+function hpClearNeed(){$$("#v-helper .need").forEach(x=>x.classList.remove("need","shake"));const n=$("#hp-need");if(n)n.remove();setStatus("#hp-status","");}
+function hpNeed(el,key){if(!el)return;el.classList.remove("shake");void el.offsetWidth;el.classList.add("need","shake");
+  const n=document.createElement("div");n.id="hp-need";n.className="need-note";n.setAttribute("role","alert");n.textContent=t(key);el.after(n);
+  el.scrollIntoView({behavior:"smooth",block:"center"});
+  const clear=()=>{el.classList.remove("need","shake");n.remove();};
+  el.addEventListener("input",clear,{once:true});el.addEventListener("change",clear,{once:true});
+  if(key==="needType")el.addEventListener("click",e=>{if(e.target.closest(".chip"))clear();},{once:true});}
 async function saveHelper(){
   const make=$("#hp-make").value.trim(),colour=$("#hp-colour").value.trim(),plate=$("#hp-plate").value.trim().toUpperCase();
   const types=$$("#hp-types .chip.on").map(b=>b.dataset.v),gear=$$("#hp-gear .chip.on").map(b=>b.dataset.v),free=$("#hp-free").checked;
-  if(!make||!colour||!plate){setStatus("#hp-status",t("needCar"),"err");return;}
-  if(!types.length){setStatus("#hp-status",t("needType"),"err");return;}
-  if(!$("#hp-confirm").checked){setStatus("#hp-status",t("needLicence"),"err");return;}
+  hpClearNeed();
+  if(!make||!colour||!plate){hpNeed($("#hp-make").closest(".field"),"needCar");return;}
+  if(!types.length){hpNeed($("#hp-types").closest(".field"),"needType");return;}
+  if(!$("#hp-confirm").checked){hpNeed($("#hp-confirm").closest(".check"),"needLicence");return;}
   const btn=$("#btn-hp-save");btn.disabled=true;
   try{
     const veh=await sb.rpc("save_my_vehicle",{p_make:make.slice(0,60),p_colour:colour.slice(0,30),p_plate:plate.slice(0,12)});

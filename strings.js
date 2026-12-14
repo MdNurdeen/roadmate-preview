@@ -117,7 +117,7 @@ window.STRINGS={en:{
   canHelpWith:"I can help with",gearCarry:"Gear I carry",helpFree:"I help for free too",
   licenceCheck:"I have a valid driver's licence and insurance, and I'll only do what I can do safely.",
   saveHelper:"Save helper profile",needCar:"Add your car's make, colour and plate.",needType:"Pick at least one kind of help.",
-  needLicence:"Please confirm your licence and insurance.",helperSaved:"You're a helper now. Turn on \"Available to help\" when you're free.",
+  needLicence:"Tick the box above to confirm you have a valid licence and insurance.",helperSaved:"You're a helper now. Turn on \"Available to help\" when you're free.",
   helperSavedLocal:"Saved. Some helper details are kept on this phone until the new database update is run.",
   gear:{cables:"Booster cables",jumppack:"Jump pack",jack:"Jack & tire iron",compressor:"Air compressor",fuelcan:"Fuel can",strap:"Tow strap",lockout:"Lockout kit"},
   availTitle:"Available to help",availHowLong:"For how long? Pick one to start.",availOff:"Turn on to get requests near you",availOn:"On until {t}",availOnUntil:"On until you turn it off",
