@@ -220,7 +220,7 @@ window.STRINGS={en:{
   /* report + block */
   reportTitle:"Report {name}",reportIntro:"Reports are private. {name} isn't told who reported them.",
   /* who reports whom decides the reasons */
-  reportReasonsAboutHelper:["Felt unsafe","Rude or abusive","Didn't show up","Asked for more than agreed","Damaged my car","Other"],
+  reportReasonsAboutHelper:["Job wasn't done","Felt unsafe","Rude or abusive","Didn't show up","Asked for more than agreed","Damaged my car","Other"],
   reportReasonsAboutRequester:["Felt unsafe","Rude or abusive","Didn't pay as agreed","Fake request","Wasn't there when I arrived","Other"],
   reportNotePh:"What happened? (optional)",sendReport:"Send report",reportSent:"Report sent. Thank you.",reportNeedReason:"Choose a reason.",
   blockTitle:"Block {name}?",blockText:"You won't be matched with each other again, and they aren't told. This also ends the current request.",
@@ -236,7 +236,7 @@ window.STRINGS={en:{
   rateSend:"Send rating",rateSkip:"Not now",rateThanks:"Thanks for rating.",rateNeedReason:"Please choose what went wrong.",
   complimentsHelper:["Arrived fast","Friendly","Knew what to do","Fair price"],
   complimentsRequester:["Friendly","Clear directions","Paid as agreed"],
-  lowReasonsHelper:["Late","Rude","Asked for more than agreed","Didn't know what to do","Felt unsafe"],
+  lowReasonsHelper:["Job wasn't done","Late","Rude","Asked for more than agreed","Didn't know what to do","Felt unsafe"],
   lowReasonsRequester:["Rude","Didn't pay as agreed","Wasn't there","Wrong details","Felt unsafe"],
   /* profile, badges */
   myProfile:"Your profile",ratingsCount:"{n} ratings",newHere:"New on RoadMate",noRatingsYet:"Stars show after 3 ratings.",
