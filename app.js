@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.0-d2";
+const APP_VERSION="3.0-d3";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -1760,7 +1760,7 @@ function applyPrice(v){v=Number(v);if(job&&match&&job.id===match.id){job={...job
   if(active&&match&&active.id===match.id){active={...active,offer_amount:v};renderActive();}
   if(match)match.req={...match.req,offer_amount:v};renderPriceBar();}
 function renderPriceBar(){if(!match)return;$("#chat-price-v").textContent=money(matchPrice());
-  const req=match.role==="requester";$("#chat-price-btn span").textContent=t(req?"updatePrice":"changePrice");$("#pc-send span").textContent=t(req?"updateBtn":"askPrice");}
+  $("#chat-price-btn span").textContent=t("changePrice");$("#pc-send span").textContent=t("askPrice");}
 function priceCardHtml(r){const mine=r.requested_by===user.id;const tm=new Date(r.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
   let foot="";
   if(r.status==="pending")foot=mine?`<div class="pc-foot"><span class="small muted">${esc(t("pcWaiting",{name:match.name}))}</span><button class="btn ghost slim" data-pc-wd="${r.id}">${esc(t("pcWithdraw"))}</button></div>`
@@ -1773,7 +1773,7 @@ function priceCardHtml(r){const mine=r.requested_by===user.id;const tm=new Date(
    helper send price requests, so this one travels as chat messages the app recognises:
      "Price change request: $20 → $15. Please accept or decline in RoadMate."
      "Accepted the new price: $15."   /   "Declined the new price. It stays $20."   /   "Withdrew my price change request."
-   When the helper accepts, the requester's app sets the price (update_matched_price). A higher price still applies at once. */
+   These older asks still show and can still be answered; new asks use price_change_requests for both people. */
 const CP_REQ=/^Price change request: \$([\d.]+) → \$([\d.]+)\./,CP_ACC=/^Accepted the new price: \$([\d.]+)\.$/,CP_DEC=/^Declined the new price\. It stays \$([\d.]+)\.$/,CP_WD=/^Withdrew my price change request\.$/;
 function cpList(){const out=[];let cur=null;
   chatMsgs.forEach(m=>{const b=m.body||"";let x;
@@ -1800,7 +1800,7 @@ async function cpApply(){if(!match||match.role!=="requester")return;
     try{const {data}=await sb.from("help_requests").select("offer_amount").eq("id",match.id).maybeSingle();   /* the helper may have set it already */
       if(data&&Number(data.offer_amount)===c.to){applyPrice(c.to);continue;}if(data&&Number(data.offer_amount)!==c.from)continue;}catch(e){}
     if(matchPrice()!==c.from)continue;   /* the price moved since: leave it */
-    try{const {error}=await sb.rpc("update_matched_price",{p_request:match.id,p_amount:c.to});if(error)throw error;applyPrice(c.to);}catch(e){toast(t("pcFailed"),"err");}}}
+    /* the Mate's app sets an agreed lower price (accept_lower_price); nothing to set from this side */}}
 /* new chat lines about a lower price: tell the person */
 function cpNotice(fresh){if(!match)return;
   fresh.forEach(m=>{const b=m.body||"";let x;
@@ -1826,16 +1826,7 @@ async function sendPriceReq(){if(!match)return;const v=Math.round(Number($("#pc-
   if(!(v>=1&&v<=1000)){toast(t("tryAgain"),"err");return;}if(v===matchPrice()){toast(t("pcSame"),"err");return;}
   const btn=$("#pc-send");btn.disabled=true;
   try{
-    if(match.role==="requester"&&v<matchPrice()){
-      /* lower: the helper has to accept it first */
-      if(await sendChat(t("cpReqMsg",{from:money(matchPrice()),to:money(v)}))){closePriceEdit();renderChat(true);}
-      return;}
-    if(match.role==="requester"){
-      /* higher: the person who asked for help raises it directly (r50); the helper is told in chat */
-      const {data,error}=await sb.rpc("update_matched_price",{p_request:match.id,p_amount:v});if(error)throw error;
-      const row=Array.isArray(data)?data[0]:data;const nv=Number((row&&row.offer_amount)??v);
-      priceReqs=priceReqs.map(r=>r.status==="pending"?{...r,status:"expired"}:r);
-      closePriceEdit();applyPrice(nv);await sendChat(t("priceUpdatedMsg",{p:money(nv)}));toast(t("priceNow",{p:money(nv)}));renderChat(true);return;}
+    /* every change after matching is an agreement: it only takes effect when the other person accepts (v9) */
     const {error}=await sb.rpc("request_price_change",{p_request:match.id,p_amount:v});if(error)throw error;
     closePriceEdit();await pollPrice(match.id);renderChat(true);}
   catch(e){toast((e&&e.message&&!/fetch|network/i.test(e.message))?e.message:t("pcFailed"),"err");}finally{btn.disabled=false;}}
