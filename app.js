@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.24";
+const APP_VERSION="2.0-s5.52";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -71,6 +71,8 @@ const IC={
   chevR:`<svg viewBox="0 0 24 24" ${P}><path d="M9 5l7 7-7 7"/></svg>`,
   x:`<svg viewBox="0 0 24 24" ${P}><path d="M6 6l12 12M18 6 6 18"/></svg>`,
   search:`<svg viewBox="0 0 24 24" ${P}><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>`,
+  snow:`<svg viewBox="0 0 24 24" ${P}><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/></svg>`,
+  help:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.4M12 16.6h.01"/></svg>`,
   camera:`<svg viewBox="0 0 24 24" ${P}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>`,
   clock:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
   handshake:`<svg viewBox="0 0 24 24" ${P}><path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2l-3.9-3.9a2 2 0 0 0-2.8 0l-.9.9a1.4 1.4 0 0 1-2-2l2.8-2.8a3.6 3.6 0 0 1 4.6-.4l.4.3a3 3 0 0 0 1.8.6H21"/><path d="M21 14.5V6M3 6v8.5l5.5 5.5a1.4 1.4 0 0 0 2-2M3 7h6"/></svg>`,
@@ -94,6 +96,13 @@ const IC={
   share:`<svg viewBox="0 0 24 24" ${P}><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>`,
   sendic:`<svg viewBox="0 0 24 24" ${P}><path d="M4.5 12 20 4.5 13.5 20l-2-6.5z"/></svg>`,
   google:`<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.2c0-.7-.1-1.4-.2-2.1H12v4h6a5.1 5.1 0 0 1-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-7.9z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.4-2.7l-3.6-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.7H2v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.7 13.9a6.6 6.6 0 0 1 0-4.2V6.8H2a11 11 0 0 0 0 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2 6.8l3.7 2.9C6.6 7.4 9.1 5.4 12 5.4z"/></svg>`};
+/* Live screens redraw every few seconds. Swapping a button out from under a finger loses the tap,
+   so these areas only change when their content actually changes. */
+const STEADY=["act-actions","act-donebtn","act-done","act-helper","act-hero","act-contact","job-actions","job-donebox","job-timeline","job-person","job-gear","job-hero","job-info","job-contact"];
+function steadyHtml(){const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");
+  STEADY.forEach(id=>{const el=document.getElementById(id);if(!el||el.__steady)return;el.__steady=1;
+    Object.defineProperty(el,"innerHTML",{configurable:true,get(){return d.get.call(this);},
+      set(v){v=String(v??"");if(this.__h===v)return;this.__h=v;d.set.call(this,v);}});});}
 function paintIcons(root){(root||document).querySelectorAll("[data-ic]").forEach(el=>{
   if(!el.dataset.icDone){el.insertAdjacentHTML("afterbegin",IC[el.dataset.ic]||"");el.dataset.icDone="1";}});}
 function paintText(root){(root||document).querySelectorAll("[data-t]").forEach(el=>{el.textContent=t(el.dataset.t);});}
@@ -112,11 +121,15 @@ let timers={},helperCount=null,historyCount=null,sendBusy=false;
 let toastTimer=null;
 function toast(msg,kind){const el=$("#toast");el.textContent=msg;el.classList.toggle("err",kind==="err");
   el.classList.add("on");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("on"),3800);}
-let openSheet=null;
-function showSheet(id){if(openSheet&&openSheet!==id)hideSheet(true);
-  openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");renderCallPill();}
+let openSheet=null,pageFrom={},goingBack=false;
+function showSheet(id){if(!goingBack&&openSheet!==id){const cur=openSheet&&$("#"+openSheet);
+    if(!cur)pageFrom[id]=null;                                  /* opened from the map */
+    else if(cur.classList.contains("page"))pageFrom[id]=openSheet;  /* opened from a page */
+    else if(!(id in pageFrom))pageFrom[id]=pageFrom[openSheet]||null;} /* from a small card (like a confirm): keep where it was opened from */
+  if(openSheet&&openSheet!==id)hideSheet(true);
+  openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");renderCallPill();syncChrome();}
 function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();document.body.classList.remove("inc-open");if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;
-  if(!keepScrim)$("#scrim").classList.remove("on");renderCallPill();}
+  if(!keepScrim)$("#scrim").classList.remove("on");renderCallPill();if(!keepScrim)syncChrome();}
 let confirmResolve=null;
 function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
   $("#confirm-title").textContent=title;$("#confirm-text").textContent=text||"";
@@ -129,8 +142,16 @@ function isLight(){const p=themePref();return p==="light"||(p==="system"&&matchM
 function applyTheme(){const light=isLight();document.documentElement.classList.toggle("light",light);
   document.querySelector('meta[name="theme-color"]').content=light?"#eef0f4":"#070b12";
   $$("#theme-seg button").forEach(b=>b.classList.toggle("on",b.dataset.theme===themePref()));
-  if(map)setMapStyle();}
+  if(map)setMapStyle();syncChrome();}
 matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>{if(themePref()==="system")applyTheme();});
+/* iOS 26.1+ home screen apps: iOS paints a band behind the clock and a gap at the bottom that the page can't draw into.
+   Give them the colour of whatever fills the screen: the page colour on full pages, the card colour on the map. */
+function syncChrome(){const d=document.documentElement;
+  const pg=document.body.classList.contains("page-view")||(openSheet&&$("#"+openSheet)&&$("#"+openSheet).classList.contains("page"));
+  const onApp=!$("#topbar").classList.contains("hidden");
+  const c=getComputedStyle(d).getPropertyValue("--bg").trim()||(isLight()?"#eef0f4":"#070b12");
+  d.style.backgroundColor=c;
+  const m=document.querySelector('meta[name="theme-color"]');if(m&&m.content!==c)m.content=c;}
 
 /* ---------- sound ---------- */
 let audioCtx=null;
@@ -177,7 +198,7 @@ function renderAuthMode(){$$("#auth-mode button").forEach(b=>b.classList.toggle(
   $("#btn-forgot").classList.toggle("hidden",authMode!=="signin");
   $("#btn-auth").textContent=authMode==="link"?t("sendLink"):authMode==="signin"?t("signIn"):t("createAccount");
   setStatus("#auth-status","");}
-function authError(e){const m=String((e&&e.message)||e||"");
+function authError(e){const em=String((arguments[0]&&arguments[0].message)||arguments[0]||"");if(em.includes("MATE_NOT_APPROVED"))return t("mateNotApproved");const m=String((e&&e.message)||e||"");
   if(/invalid login|invalid credentials/i.test(m))return t("wrongLogin");
   if(/rate limit|too many/i.test(m))return "Too many tries. Please wait a minute and try again.";
   if(/timeout|fetch|network/i.test(m))return t("offline");
@@ -244,18 +265,18 @@ async function afterSignIn(){
   try{await loadProfile();}catch(e){showScreen("s-auth");setStatus("#auth-status",t("tryAgain"),"err");return;}
   if(needsOnboarding()){showOnboarding();return;}
   enterApp();}
-function enterApp(){showScreen(null);renderUser();startLocation();ensureMap();
+function enterApp(){showScreen(null);setTimeout(syncChrome,0);renderUser();startLocation();ensureMap();
   restoreJob().then(hasJob=>{if(hasJob)return;restoreActive().then(()=>{if(!active)go("home");});});
   loadShift();
   refreshHelpers();clearInterval(timers.helpers);timers.helpers=setInterval(refreshHelpers,20000);
   loadHistoryCount();registerSW();
-  loadStanding();checkAdmin();renderMenuExtras();setTimeout(checkPendingRating,2500);}
+  loadStanding();loadMate();renderMenuExtras();setTimeout(checkPendingRating,2500);}
 function stopAll(){Object.values(timers).forEach(x=>{clearInterval(x);clearTimeout(x);});timers={};
   if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
 function avatarHtml(p){const n=(p&&p.first_name)||"?";
   return p&&p.photo_data&&/^data:image\//.test(p.photo_data)?`<img src="${esc(p.photo_data)}" alt="">`:esc(n[0].toUpperCase());}
 function renderUser(){$("#btn-menu").innerHTML=avatarHtml(profile);$("#menu-avatar").innerHTML=avatarHtml(profile);
-  $("#menu-name").textContent=(profile&&profile.first_name)||"";$("#menu-email").textContent=(user&&user.email)||"";
+  $("#menu-name").innerHTML=esc((profile&&profile.first_name)||"")+vb(profile);$("#menu-email").textContent=(user&&user.email)||"";
   $("#mi-name").textContent=(profile&&profile.first_name)||"";renderHome();}
 
 /* ---------- location ---------- */
@@ -265,7 +286,7 @@ function startLocation(){if(!navigator.geolocation){geoDenied=true;renderHome();
       myPos=[p.coords.longitude,p.coords.latitude];myPosAt=Date.now();myAcc=p.coords.accuracy;geoDenied=false;
       drawMe();if(first){flyTo(myPos,14.5);refreshHelpers();}
       if(linkTo)drawLink(linkTo,first);
-      if(view==="details"&&!pinMoved){pinPos=[...myPos];drawPin(true);renderLocText();}
+      if(view==="details"&&locMine){pinPos=[...myPos];drawPin(true);renderLocText();}
       renderHome();},
     err=>{if(err.code===1){geoDenied=true;renderHome();}},
     {enableHighAccuracy:true,maximumAge:15000,timeout:20000});}
@@ -288,7 +309,7 @@ function ensureMap(){if(map||!window.maplibregl)return;
   map.on("style.load",()=>{mapReady=true;restyleMap();});
   setTimeout(()=>{if(!mapReady&&!fellBack){fellBack=true;useFallbackMap();}},9000);
   map.on("dragstart",()=>{if(isPhone()&&sheet.state==="full"&&["home","active","job"].includes(view))setSheet("peek",false);});
-  map.on("click",e=>{if(view==="details"){pinPos=[e.lngLat.lng,e.lngLat.lat];pinMoved=true;pinLabel=null;drawPin(false);renderLocText();}});}
+  map.on("click",e=>{if(isPhone()&&sheet.state==="full"&&view!=="details"&&$("#panel").classList.contains("can-peek")){setSheet("peek",true);return;}if(view==="details"){pinPos=[e.lngLat.lng,e.lngLat.lat];pinMoved=true;locMine=false;$("#sum-loc").classList.remove("need");pinLabel=null;pinAddr=null;drawPin(false);renderLocText();}});}
 function useFallbackMap(){mapFallback=true;$("#map").classList.add("map-fallback");try{map.setStyle(rasterStyle());}catch(e){}}
 function setMapStyle(){if(!map||mapFallback)return;map.setStyle(OFM+(isLight()?"positron":"dark"));}
 function setPaint(id,prop,val){try{if(map.getLayer(id))map.setPaintProperty(id,prop,val);}catch(e){}}
@@ -338,7 +359,7 @@ function drawPin(center){if(!map)return;const pos=pinPos||(active&&validLL(activ
   const drag=view==="details";
   if(markers.pin&&markers.pin.isDraggable()!==drag){markers.pin.remove();markers.pin=null;}
   if(!markers.pin){markers.pin=marker("mk-pin",PIN_SVG,pos,{anchor:"bottom",draggable:drag});
-    if(drag)markers.pin.on("dragend",()=>{const ll=markers.pin.getLngLat();pinPos=[ll.lng,ll.lat];pinMoved=true;pinLabel=null;renderLocText();});}
+    if(drag)markers.pin.on("dragend",()=>{const ll=markers.pin.getLngLat();pinPos=[ll.lng,ll.lat];pinMoved=true;locMine=false;pinLabel=null;pinAddr=null;renderLocText();});}
   else markers.pin.setLngLat(pos);
   if(center)flyTo(pos,16);}
 function clearPin(){if(markers.pin){markers.pin.remove();markers.pin=null;}}
@@ -380,13 +401,12 @@ async function refreshHelpers(){if(!sb||!user)return;
   renderHome();}
 
 /* ---------- views ---------- */
-function go(v){const from=view;view=v;["home","type","details","active","history","helper","offer","job"].forEach(x=>$("#v-"+x).classList.toggle("hidden",x!==v));
+function go(v){if(v==="history"){openHistory();return;}const from=view;document.body.classList.toggle("page-view",v==="helper");syncChrome();view=v;["home","type","details","active","history","helper","offer","job"].forEach(x=>$("#v-"+x).classList.toggle("hidden",x!==v));
   $("#panel").scrollTop=0;
   if(v==="home"){renderHome();clearPin();pinPos=null;}
   if(v==="type"){renderTypes();$("#type-nohelp").classList.toggle("hidden",!(helperCount===0));}
   if(v==="details")renderDetails();
   if(v==="active")renderActive();
-  if(v==="history")renderHistory();
   if(v==="job")renderJob();
   if(v==="offer")renderOffer();
   if(v!=="offer"){clearInterval(counterPoll);if(openSheet!=="sh-incoming")clearLink();}
@@ -458,6 +478,86 @@ function initSheet(){const p=$("#panel"),g=$("#grab");
   /* tapping the peeking card opens it fully */
   p.addEventListener("click",e=>{if(sheet.state==="peek"&&isPhone()&&!e.target.closest("button,a,input,label,[data-cb],.grab"))setSheet("full",true);});}
 
+/* ---------- help & support ---------- */
+let helpTopic=null,helpData=[];
+function openHelp(){showSheet("sh-help");
+  $("#help-faq").innerHTML=(S.helpFaq||[]).map(([q,a])=>`<details class="faq-item"><summary>${esc(q)}<span class="go">${IC.back}</span></summary><p>${esc(a)}</p></details>`).join("");
+  renderHelp();loadHelp(false);if(!helpJobs.length)loadHelpJobs();}
+function openHelpNew(){helpTopic=null;
+  $("#help-topics").innerHTML=Object.entries(S.helpTopic||{}).map(([k,v])=>`<button class="chip" type="button" data-topic="${k}">${esc(v)}</button>`).join("");
+  $$("#help-topics .chip").forEach(b=>b.onclick=()=>{helpTopic=b.dataset.topic;$$("#help-topics .chip").forEach(x=>x.classList.toggle("on",x===b));});
+  $("#help-msg").placeholder=t("helpMsgPh");$("#help-job").innerHTML=jobOptions();$("#help-job").value="";
+  $("#help-job-row").classList.toggle("hidden",!helpJobs.length);showSheet("sh-help-new");if(!helpJobs.length)loadHelpJobs();}
+let helpOpen=null;
+async function openThread(id){helpOpen=id;renderThread();showSheet("sh-help-chat");
+  const tk=helpData.find(x=>x.id===id);if(tk&&tk.unread){try{await sb.rpc("support_mark_read");}catch(e){}helpData.forEach(x=>x.unread=0);renderHelp();renderHelpBadge();}}
+function renderThread(){const tk=helpData.find(x=>x.id===helpOpen);if(!tk)return;const ST=S.helpStatus||{},TP=S.helpTopic||{};
+  $("#hc-topic").textContent=TP[tk.topic]||tk.topic;const st=$("#hc-status");st.textContent=ST[tk.status]||tk.status;st.className="th-st "+tk.status;
+  $("#hc-thread").innerHTML=tk.messages.map(m=>`<div class="th-msg${m.from_admin?" us":""}"><span class="who">${esc(m.from_admin?t("helpUs"):t("helpYou"))} · ${esc(ago(m.at))}</span><p>${esc(m.body)}</p>${m.job?`<span class="th-job">${IC.pin}${esc(jobLabel(m.job))}</span>`:""}</div>`).join("")
+    +(tk.status==="open"?`<p class="tiny faint hc-wait">${esc(t("helpWaiting"))}</p>`:"");
+  const closed=tk.status==="closed";$("#hc-compose").classList.toggle("hidden",closed);$("#hc-closed").classList.toggle("hidden",!closed);
+  const js=$("#hc-job");js.innerHTML=jobOptions();js.classList.toggle("hidden",!helpJobs.length);
+  $("#hc-input").placeholder=t("helpReplyPh");
+  requestAnimationFrame(()=>{const b=$("#hc-thread");b.scrollTop=b.scrollHeight;});}
+async function sendThreadReply(){const v=$("#hc-input").value.trim();if(v.length<2){toast(t("helpWriteMore"),"err");return;}
+  const b=$("#hc-send");b.disabled=true;
+  try{const {error}=await sb.rpc("support_send",{p_topic:null,p_body:v,p_request:$("#hc-job").value||null,p_ticket:helpOpen});if(error)throw error;
+    $("#hc-input").value="";$("#hc-job").value="";await loadHelp(false);renderThread();}
+  catch(e){toast(authError(e),"err");}finally{b.disabled=false;}}
+function lastJobForHelp(){const j=active||job;if(j)return j.id;try{return lsGet("lastJob:"+user.id)||null;}catch(e){return null;}}
+let helpJobs=[];
+function jobLabel(j){return t("helpJobTag",{type:j.help_type||j.type,when:new Date(j.created_at||j.at).toLocaleDateString([],{month:"short",day:"numeric"})});}
+function jobOptions(){return `<option value="">${esc(t("helpAttachLabel"))}</option>`+helpJobs.map(j=>`<option value="${esc(j.id)}">${esc(j.help_type)} · ${esc(new Date(j.created_at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))} · ${esc(money(j.offer_amount))}</option>`).join("");}
+async function loadHelpJobs(){try{const {data}=await sb.from("help_requests").select("id,help_type,created_at,offer_amount,status").or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(15);
+    helpJobs=data||[];}catch(e){helpJobs=[];}
+  $("#help-job").innerHTML=jobOptions();$("#help-job-row").classList.toggle("hidden",!helpJobs.length);if(helpOpen&&openSheet==="sh-help-chat")renderThread();}
+async function loadHelp(markRead){try{const {data,error}=await sb.rpc("my_support");if(error)throw error;helpData=data||[];}catch(e){return;}
+  renderHelp();if(helpOpen&&openSheet==="sh-help-chat")renderThread();renderHelpBadge();}
+function renderHelp(){const box=$("#help-thread-list");$("#help-threads").classList.toggle("hidden",!helpData.length);
+  const ST=S.helpStatus||{},TP=S.helpTopic||{};
+  box.innerHTML=helpData.map(tk=>{const last=tk.messages[tk.messages.length-1]||{};
+    return `<button class="menu-item thread-row${tk.unread?" new":""}" type="button" data-thread="${esc(tk.id)}"><span class="t"><b>${esc(TP[tk.topic]||tk.topic)}${tk.unread?' <i class="dot-new"></i>':""}</b>
+      <small>${esc((last.from_admin?t("helpUs")+": ":"")+(last.body||t("helpNoMsgsYet")))}</small></span>
+      <span class="th-side"><span class="th-st ${esc(tk.status)}">${esc(ST[tk.status]||tk.status)}</span><small>${esc(ago(tk.updated_at))}</small></span><span class="go">${IC.back}</span></button>`;}).join("");
+  $$("#help-thread-list [data-thread]").forEach(b=>b.onclick=()=>openThread(b.dataset.thread));}
+function renderHelpBadge(){const n=helpData.reduce((a,x)=>a+(Number(x.unread)||0),0);const el=$("#mm-help-n");
+  if(el){el.textContent=n;el.classList.toggle("hidden",!n);}$("#btn-menu").classList.toggle("has-dot",n>0);}
+async function sendHelp(){const msg=$("#help-msg").value.trim();
+  if(!helpTopic){toast(t("helpPickTopic"),"err");$("#help-topics").scrollIntoView({behavior:"smooth",block:"center"});return;}
+  if(msg.length<2){toast(t("helpWriteMore"),"err");$("#help-msg").focus();return;}
+  const b=$("#help-send");b.disabled=true;
+  try{const {data,error}=await sb.rpc("support_send",{p_topic:helpTopic,p_body:msg,p_request:$("#help-job").value||null,p_ticket:null});if(error)throw error;
+    $("#help-msg").value="";$("#help-job").value="";helpTopic=null;await loadHelp(false);
+    const id=Array.isArray(data)?data[0]:data;if(id)openThread(id);else showSheet("sh-help");}
+  catch(e){toast(authError(e),"err");}finally{b.disabled=false;}}
+
+/* ---------- storm heads-up + your week (helpers) ---------- */
+let storm=null,stormAt=0,week=null,weekAt=0;
+const FREEZING=[56,57,66,67],HEAVY_SNOW=[75,86];
+async function checkStorm(){if(Date.now()-stormAt<30*60000)return;stormAt=Date.now();
+  try{const r=await withTimeout(fetch("https://api.open-meteo.com/v1/forecast?latitude=44.65&longitude=-63.58&hourly=snowfall,weather_code&forecast_hours=18&timezone=America%2FHalifax"),8000);
+    const h=(await r.json()).hourly;const snow=h.snowfall.reduce((a,b)=>a+(b||0),0);
+    const freezing=h.weather_code.some(c=>FREEZING.includes(c)),heavy=h.weather_code.some(c=>HEAVY_SNOW.includes(c));
+    const i=h.time.findIndex((x,k)=>(h.snowfall[k]||0)>=.3||FREEZING.includes(h.weather_code[k])||HEAVY_SNOW.includes(h.weather_code[k]));
+    storm=snow>=3||freezing||heavy?{cm:Math.round(snow),freezing,start:i>=0?new Date(h.time[i]):null}:null;}
+  catch(e){storm=null;}
+  renderStorm();}
+function stormLine(){if(!storm)return "";
+  const what=storm.freezing&&storm.cm>=3?t("stormBoth",{cm:storm.cm}):storm.freezing?t("stormFreezing"):t("stormSnow",{cm:storm.cm});
+  const when=storm.start&&storm.start>new Date()?t("stormFrom",{t:storm.start.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}):t("stormSoon");
+  return t("stormAvailSub",{what,when});}
+function renderStorm(){if($("#avail-card"))renderAvail();}
+async function loadWeek(){if(!isHelper()||Date.now()-weekAt<10*60000)return;weekAt=Date.now();
+  try{const {data,error}=await sb.rpc("my_week");if(error)throw error;week=data;}catch(e){week=null;}renderWeek();}
+function renderWeek(){const el=$("#week-card");if(!el)return;
+  if(!week||!isHelper()){el.classList.add("hidden");return;}
+  const w=week,cell=(v,l)=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
+  const extra=[w.ratings?(w.ratings===1?t("weekNewRating1"):t("weekNewRatings",{n:w.ratings})):"",w.helps&&w.prev_helps!=null&&w.helps>w.prev_helps?t("weekUp",{n:w.prev_helps}):"",w.top_compliment?t("weekTop",{c:w.top_compliment}):""].filter(Boolean);
+  el.innerHTML=w.helps?`<div class="wk-cells">${cell(w.helps,t("weekCellHelped"))}${cell(money(w.earned),t("weekCellAgreed"))}<div><b>${w.overall!=null?Number(w.overall).toFixed(1)+' <i class="star">★</i>':"–"}</b><span>${esc(t("acctRating"))}</span></div></div>
+      ${extra.length?`<p class="wk-note">${extra.map(esc).join(". ")}.</p>`:""}`
+    :`<p class="small muted">${esc(t("weekNone"))}</p>`;
+  el.classList.remove("hidden");}
+
 function renderHome(){if(!profile)return;const h=new Date().getHours();
   $("#home-eyebrow").textContent=(h<12?t("goodMorning"):h<18?t("goodAfternoon"):t("goodEvening")).toUpperCase();
   const hm=isHelper()&&helperState.on&&!active&&!job;
@@ -479,7 +579,7 @@ function renderHome(){if(!profile)return;const h=new Date().getHours();
   $("#btn-waitlist").textContent=onList?t("onWaitlist"):t("joinWaitlist");$("#btn-waitlist").disabled=onList;
   $("#tile-history-v").textContent=historyCount==null?"—":historyCount?t("requestsCount",{n:historyCount}):t("noneYet");
   $("#mi-history-v").textContent=historyCount?t("requestsCount",{n:historyCount}):"";
-  renderAvail();renderReqs();renderStanding();syncQuiet();keepNotify();
+  renderAvail();renderReqs();renderStanding();syncQuiet();keepNotify();checkStorm();renderStorm();if(Date.now()-(window.__helpAt||0)>5*60000){window.__helpAt=Date.now();loadHelp(false);}
   updateLocateFab();}
 
 function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="type" data-type="${h.id}">
@@ -493,12 +593,22 @@ function renderDetails(){if(!selType){go("type");return;}
   $("#sum-type").innerHTML=`<span class="ic">${IC[selType.ic]}</span><span class="t"><b>${esc(selType.db)}</b><span>${esc(selType.price!=null?t("suggested",{p:"$"+selType.price})+(selType.extra?" "+t(selType.extra):""):t("otherNeedsNote"))}</span></span>`;
   $("#car").placeholder=t("carPh");$("#note").placeholder=t("notePh");$("#loc-q").placeholder=t("locSearchPh");
   if(!$("#car").value)$("#car").value=lsGet("car:"+user.id,"");
-  pinMoved=false;pinLabel=null;$("#loc-q").value="";$("#loc-res").classList.add("hidden");pinPos=myPos?[...myPos]:null;drawPin(true);renderLocText();renderPrice();}
-function renderLocText(){const el=$("#loc-txt");
-  $("#loc-title").textContent=pinLabel?t("locPicked"):pinMoved?t("locPinned"):t("yourLocation");
-  $("#loc-mine").classList.toggle("hidden",!pinMoved||!myPos);
-  if(!pinPos){el.textContent=geoDenied?t("noLocation"):t("locating");return;}
-  el.textContent=pinLabel?pinLabel:pinMoved?t("dragPin"):(myAcc?`±${Math.round(myAcc)} m · `:"")+t("dragPin");}
+  pinMoved=false;pinLabel=null;locMine=false;pinAddr=null;revAt=null;closeLocMenu();pinPos=null;clearPin();$("#sum-loc").classList.remove("need");renderLocText();renderPrice();}
+let locMine=false;
+function locShown(){if(pinLabel)return pinLabel;if(!pinPos)return "";
+  if(pinMoved)return pinAddr||t("locPinned");return pinAddr?t("currentLoc")+" · "+pinAddr:t("currentLoc");}
+function renderLocText(){const q=$("#loc-q"),el=$("#loc-txt");
+  if(document.activeElement!==q){q.value=locShown();q.placeholder=locMine&&!pinPos?(geoDenied?t("noLocation"):t("locating")):t("locSearchPh");}
+  $("#loc-mine").classList.toggle("hidden",!!q.value||document.activeElement===q&&!!q.value);
+  el.textContent=$("#sum-loc").classList.contains("need")&&!pinPos&&!locMine?t("locNeedChoose"):!pinPos&&!locMine?t("locChoose"):(locMine&&myAcc?`±${Math.round(myAcc)} m · `:"")+t("locHint");
+  /* look up the street address for the pin (not for a place picked from the list) */
+  if(pinPos&&!pinLabel&&(!revAt||distKm(revAt,pinPos)>0.03))reverseLookup([...pinPos]);}
+let pinAddr=null,revAt=null,revTimer=null;
+function reverseLookup(pos){revAt=pos;clearTimeout(revTimer);revTimer=setTimeout(async()=>{
+  try{const r=await withTimeout(fetch(`https://photon.komoot.io/reverse?lat=${pos[1]}&lon=${pos[0]}&limit=1&lang=en`),8000);
+    const j=await r.json();const f=(j.features||[])[0];if(revAt!==pos)return;
+    if(f){const l=placeLabel(f);pinAddr=[l.main,l.sub.split(", ").pop()].filter(Boolean).join(", ")||null;}else pinAddr=null;
+    if(view==="details")renderLocText();}catch(e){}},500);}
 /* ---------- search a different place ---------- */
 let pinLabel=null,locTimer=null,locSeq=0,locHits=[];
 function placeLabel(p){const pr=p.properties||{};
@@ -507,7 +617,7 @@ function placeLabel(p){const pr=p.properties||{};
   const rest=[pr.name&&pr.name!==pr.street&&street?street:"",pr.district||pr.locality||"",pr.city||pr.county||""].filter(Boolean);
   return {main:main||rest.shift()||"",sub:[...new Set(rest)].filter(x=>x!==main).join(", ")};}
 async function searchPlaces(q){const seq=++locSeq;const box=$("#loc-res");
-  box.innerHTML=`<div class="loc-msg">${esc(t("locSearching"))}</div>`;box.classList.remove("hidden");
+  box.innerHTML=mineHit()+`<div class="loc-msg">${esc(t("locSearching"))}</div>`;openLocMenu();
   const near=myPos||HALIFAX,a=LAUNCH_AREA;
   const url=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${near[1]}&lon=${near[0]}&limit=7&lang=en`+
     (lsGet("anywhere")==="1"?"":`&bbox=${a.minLng},${a.minLat},${a.maxLng},${a.maxLat}`);
@@ -515,15 +625,20 @@ async function searchPlaces(q){const seq=++locSeq;const box=$("#loc-res");
     const seen=new Set();
     locHits=(j.features||[]).filter(f=>{if(!f.geometry||!Array.isArray(f.geometry.coordinates))return false;
       const l=placeLabel(f),k=(l.main+"|"+l.sub).toLowerCase();if(!l.main||seen.has(k))return false;seen.add(k);return true;}).slice(0,6);
-    box.innerHTML=locHits.length?locHits.map((f,i)=>{const l=placeLabel(f);
+    box.innerHTML=mineHit()+(locHits.length?locHits.map((f,i)=>{const l=placeLabel(f);
       return `<button class="loc-hit" type="button" role="option" data-i="${i}">${IC.pin}<span><b>${esc(l.main)}</b>${l.sub?`<span>${esc(l.sub)}</span>`:""}</span></button>`;}).join("")
-      :`<div class="loc-msg">${esc(t("locNone"))}</div>`;}
-  catch(e){if(seq===locSeq)box.innerHTML=`<div class="loc-msg">${esc(t("locFailed"))}</div>`;}}
+      :`<div class="loc-msg">${esc(t("locNone"))}</div>`);}
+  catch(e){if(seq===locSeq)box.innerHTML=mineHit()+`<div class="loc-msg">${esc(t("locFailed"))}</div>`;}}
+function mineHit(){return myPos||!geoDenied?`<button class="loc-hit mine" type="button" role="option" data-mine="1">${IC.locate||IC.pin}<span><b>${esc(t("useMyLocation"))}</b></span></button>`:"";}
+function openLocMenu(){$("#loc-res").classList.remove("hidden");$("#loc-q").setAttribute("aria-expanded","true");}
+function closeLocMenu(){locSeq++;$("#loc-res").classList.add("hidden");$("#loc-q").setAttribute("aria-expanded","false");}
 function pickPlace(i){const f=locHits[i];if(!f)return;const [lng,lat]=f.geometry.coordinates;
   if(!inLaunchArea([lng,lat])){toast(t("locOutside"),"err");return;}
-  const l=placeLabel(f);pinPos=[lng,lat];pinMoved=true;pinLabel=[l.main,l.sub].filter(Boolean).join(", ");
-  $("#loc-q").value="";$("#loc-res").classList.add("hidden");$("#loc-q").blur();drawPin(true);renderLocText();}
-function useMyLocation(){if(!myPos)return;pinPos=[...myPos];pinMoved=false;pinLabel=null;drawPin(true);renderLocText();}
+  const l=placeLabel(f);pinPos=[lng,lat];pinMoved=true;locMine=false;$("#sum-loc").classList.remove("need");pinLabel=[l.main,l.sub].filter(Boolean).join(", ");
+  closeLocMenu();$("#loc-q").blur();drawPin(true);renderLocText();}
+function useMyLocation(){closeLocMenu();$("#loc-q").blur();locMine=true;pinMoved=false;pinLabel=null;$("#sum-loc").classList.remove("need");
+  if(!myPos){pinPos=null;startLocation();renderLocText();return;}
+  pinPos=[...myPos];drawPin(true);renderLocText();}
 function renderPrice(){$("#amount-wrap").classList.toggle("hidden",priceFree);$("#amount-free").classList.toggle("hidden",!priceFree);
   $("#price-free").checked=priceFree;$("#price").value=String(priceVal);
   $("#price-minus").disabled=priceFree||priceVal<=5;$("#price-plus").disabled=priceFree||priceVal>=500;
@@ -534,14 +649,14 @@ function stepPrice(d){priceVal=Math.max(5,Math.min(500,Math.round((priceVal+d)/5
 /* ---------- photo of the problem ---------- */
 let reqPhoto=null;const photoCache={};
 function clearReqPhoto(){reqPhoto=null;$("#req-photo").value="";$("#photo-thumb").classList.add("hidden");$("#btn-photo").classList.remove("hidden");}
-async function shrinkPhoto(file){
+async function shrinkPhoto(file,steps,limit){
   let src;try{src=await createImageBitmap(file,{imageOrientation:"from-image"});}
   catch(e){src=await new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src=URL.createObjectURL(file);});}
   const w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight;if(!w0||!h0)throw new Error("bad image");
-  for(const [max,q] of [[1280,.72],[1024,.62],[800,.55]]){
+  for(const [max,q] of (steps||[[1280,.72],[1024,.62],[800,.55]])){
     const k=Math.min(1,max/Math.max(w0,h0)),cv=document.createElement("canvas");cv.width=Math.round(w0*k);cv.height=Math.round(h0*k);
     cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);const url=cv.toDataURL("image/jpeg",q);
-    if(url.length<450000)return url;}
+    if(url.length<(limit||450000))return url;}
   throw new Error("too big");}
 async function pickReqPhoto(){const f=$("#req-photo").files&&$("#req-photo").files[0];if(!f)return;
   const b=$("#btn-photo");b.disabled=true;
@@ -562,7 +677,9 @@ function viewPhoto(id){const ph=photoCache[id];if(!ph)return;
 document.addEventListener("click",e=>{const b=e.target.closest("[data-photo]");if(b){e.preventDefault();viewPhoto(b.dataset.photo);}});
 
 async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t("pausedTitle"),"err");return;}
-  const pos=pinPos||myPos;
+  const pos=locMine&&myPos?[...myPos]:pinPos;   /* "my location" sends where you are now, not where you were when you tapped it */
+  if(!pos&&!locMine){const f=$("#sum-loc");f.classList.remove("need","shake");void f.offsetWidth;f.classList.add("need","shake");renderLocText();
+    f.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(!pos||(!pinMoved&&Date.now()-myPosAt>120000)){toast(t("needFreshGps"),"err");startLocation();return;}
   const noteRaw=$("#note").value.trim();
   if(selType.id==="other"&&!noteRaw){toast(t("otherNeedsNote"),"err");$("#note").focus();return;}
@@ -581,7 +698,7 @@ async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t
       sb.rpc("set_request_photo",{p_request:data.id,p_data:ph}).then(({error})=>{if(error)toast(t("photoFail"),"err");else photoCache[data.id]=ph;});}
     /* you can't be an available helper while you're the one waiting for help */
     const wasHelping=helperState.on;if(wasHelping)await stopAvailable(false);
-    toast(wasHelping?t("requestSentHelpOff"):t("requestSent"));startActive();historyCount=(historyCount||0)+1;
+    if(wasHelping)toast(t("requestSentHelpOff"));startActive();historyCount=(historyCount||0)+1;
   }catch(e){toast(t("sendFailed"),"err");console.warn(e);}
   finally{sendBusy=false;btn.disabled=false;btn.innerHTML=`<span>${esc(t("sendRequest"))}</span>`;}}
 
@@ -618,7 +735,7 @@ async function pollActive(){if(!active)return;const id=active.id,was=active.stat
   }catch(e){}}
 async function onAccepted(fresh){
   try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",active.helper_id).maybeSingle();
-    helperProfile=data||{first_name:"Your helper"};}catch(e){helperProfile={first_name:"Your helper"};}
+    helperProfile=data||{first_name:"Your Mate"};}catch(e){helperProfile={first_name:"Your Mate"};}
   try{const {data}=await sb.rpc("get_matched_vehicle",{p_request:active.id});helperVehicle=(Array.isArray(data)?data[0]:data)||null;}catch(e){}
   renderActive();pollHelperLoc();
   clearInterval(timers.loc);timers.loc=setInterval(pollHelperLoc,5000);
@@ -646,7 +763,7 @@ function helperKm(){if(!helperPos||!active)return null;return distKm(helperPos,[
 function stage(){if(!active)return 0;if(active.status==="open")return 1;
   if(active.status==="accepted"){if(active.arrived_at)return 4;const km=helperKm();return km!=null&&km<0.12?4:helperPos?3:2;}
   return 5;}
-function renderActive(){if(!active||view!=="active")return;
+function renderActive(){if(!active||view!=="active")return;if(user&&lsGet("lastJob:"+user.id)!==active.id)lsSet("lastJob:"+user.id,active.id);
   const st=stage(),name=(helperProfile&&helperProfile.first_name)||"";
   const ht=typeFor(active.help_type);
   /* hero */
@@ -663,7 +780,7 @@ function renderActive(){if(!active||view!=="active")return;
   if(st>=2&&helperProfile){const v=helperVehicle||{};
     const car=[v.colour,v.make].filter(Boolean).join(" ")||(helperProfile.vehicle||"");
     const rp=repCached(active.helper_id,renderActive);
-    $("#act-helper").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(helperProfile)}</div><div class="t"><b>${esc(name)}</b>
+    $("#act-helper").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(helperProfile)}</div><div class="t"><b>${esc(name)}${vb(helperProfile,true)}</b>
       <span>${repLine(helperProfile,rp)}${car?" · "+esc(car):""}</span>
       ${v.plate?`<span class="plate">${esc(v.plate)}</span>`:""}${badgesHtml(rp,helperProfile)}</div></div>`;}
   else $("#act-helper").innerHTML=countersHtml();
@@ -703,7 +820,7 @@ async function confirmCancel(){const btn=$("#btn-cancel-confirm");
   try{const {data,error}=await sb.rpc("cancel_help_request",{p_id:active.id,p_reason:cancelReason||"Other",p_note:$("#cancel-note").value.trim()||null});
     const row=Array.isArray(data)?data[0]:data;
     if(error||!row||row.status!=="cancelled")throw error||new Error("not cancelled");
-    hideSheet();toast(t("cancelled"));stopActive();
+    hideSheet();stopActive();
   }catch(e){toast(t("cancelFailed"),"err");}
   finally{btn.disabled=false;}}
 async function markDone(skipAsk){if(!active)return;
@@ -712,7 +829,7 @@ async function markDone(skipAsk){if(!active)return;
     if(row.status==="resolved")finishActive();else{active={...active,...row};renderActive();}}
   catch(e){toast(t("tryAgain"),"err");}}
 function finishActive(byOther){if(!active)return;const id=active.id,other=active.helper_id,person=helperProfile;
-  if(byOther&&!active.done_by_requester_at){alertTone();toast(t("doneByOther",{name:(person&&person.first_name)||t("yourHelper")}));}else toast(t("resolved"));stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
+  if(byOther&&!active.done_by_requester_at){alertTone();toast(t("doneByOther",{name:(person&&person.first_name)||t("yourHelper")}));}stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
 
 /* ---------- history ---------- */
 let histRows=[];const RATE_EDIT_MS=3*24*3600e3;   /* a rating can be changed for 3 days after the help (supabase-v3-ratings.sql) */
@@ -759,20 +876,66 @@ async function openHistDetail(id){const r=histRows.find(x=>x.id===id);if(!r)retu
       if($("#hd-rate"))$("#hd-rate").onclick=()=>openRating(r.id,other,person,iHelped?"helper":"requester",{edit:mine,fromHistory:true});}}}
 async function loadHistoryCount(){try{const {count}=await sb.from("help_requests").select("id",{count:"exact",head:true})
     .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);historyCount=count||0;renderHome();}catch(e){}}
-async function renderHistory(){const list=$("#history-list");list.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
+function histRowHtml(r){const ht=typeFor(r.help_type),d=new Date(r.created_at),helped=r.helper_id===user.id;
+  const stTxt={open:t("stOpen"),accepted:t("stAccepted"),resolved:t("stResolved"),cancelled:t("stCancelled")};
+  return `<button class="hist-row st-${esc(r.status)}" type="button" data-hid="${esc(r.id)}"><span class="hr-ic ${helped?"helped":""}">${IC[ht.ic]||IC.info}</span>
+    <span class="hr-t"><b>${esc(r.help_type)}</b><small>${esc(helped?t("histHelped"):t("histAsked"))}, ${esc(d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"}))} at ${esc(d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}</small></span>
+    <span class="hr-v"><b>${esc(money(r.offer_amount))}</b><small class="hr-st">${esc(stTxt[r.status]||r.status)}</small></span></button>`;}
+function openHistory(){showSheet("sh-history");renderHistory();}
+async function renderHistory(){const list=$("#history-list");if(!histRows.length)list.innerHTML=`<div class="hist-empty"><span class="spin"></span></div>`;
   try{const {data,error}=await sb.from("help_requests").select("*")
-      .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(60);
-    if(error)throw error;
-    if(!data||!data.length){list.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("historyEmpty"))}</span></div>`;return;}
-    const stTxt={open:t("stOpen"),accepted:t("stAccepted"),resolved:t("stResolved"),cancelled:t("stCancelled")};
-    histRows=data;
-    list.innerHTML=data.map(r=>{const ht=typeFor(r.help_type),d=new Date(r.created_at);
-      const role=r.helper_id===user.id?t("hdYouHelped"):t("hdYouAsked");const paid="";
-      return `<button class="menu-item hist-row" data-hid="${esc(r.id)}"><span style="color:var(--amber-text)">${IC[ht.ic]}</span><span class="t"><b style="font-weight:600;display:block">${esc(r.help_type)}</b>
-        <span class="small muted">${esc(role)} · ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}))}, ${esc(d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}</span></span>
-        <span style="text-align:right"><b style="display:block;font-weight:600">${esc(money(r.offer_amount))}</b><span class="tiny ${r.status==="resolved"?"":"faint"}" style="${r.status==="resolved"?"color:var(--green)":""}">${esc(stTxt[r.status]||r.status)}</span>${paid}</span></button>`;}).join("");
+      .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;histRows=data||[];
+    if(!histRows.length){$("#hist-sum").innerHTML="";list.innerHTML=`<div class="hist-empty">${esc(t("acctNoJobs"))}</div>`;return;}
+    const asked=histRows.filter(r=>r.requester_id===user.id),helped=histRows.filter(r=>r.helper_id===user.id);
+    const sum=(rs)=>rs.filter(r=>r.status==="resolved").reduce((a,r)=>a+Math.max(0,Number(r.offer_amount)||0),0);
+    $("#hist-sum").innerHTML=`<div><b>${asked.length}</b><span>${esc(t("histAsked"))}</span></div><div><b>${helped.length}</b><span>${esc(t("histHelped"))}</span></div>`+
+      (helped.length?`<div><b>${esc(money(sum(helped)))}</b><span>${esc(t("acctEarnedShort"))}</span></div>`:`<div><b>${esc(money(sum(asked)))}</b><span>${esc(t("acctPaidShort"))}</span></div>`);
+    const groups=[];histRows.forEach(r=>{const d=new Date(r.created_at),k=d.toLocaleDateString([],{month:"long",year:"numeric"});
+      let g=groups[groups.length-1];if(!g||g.k!==k){g={k,rows:[]};groups.push(g);}g.rows.push(r);});
+    list.innerHTML=groups.map(g=>`<section class="hist-month"><h3>${esc(g.k)}</h3><div class="hist-group">${g.rows.map(histRowHtml).join("")}</div></section>`).join("");
     $$("#history-list [data-hid]").forEach(b=>b.onclick=()=>openHistDetail(b.dataset.hid));
-  }catch(e){list.innerHTML=`<div class="menu-item"><span class="t muted">${esc(t("tryAgain"))}</span></div>`;}}
+  }catch(e){list.innerHTML=`<div class="hist-empty">${esc(t("tryAgain"))}</div>`;}}
+
+/* ---------- account + profile pages ---------- */
+async function openMenu(){showSheet("sh-menu");
+  const p=profile||{},st=$("#acct-stats");
+  const cell=(v,l)=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
+  st.innerHTML=`<div><b>${p.rating!=null?Number(p.rating).toFixed(1)+' <i class="star">★</i>':"–"}</b><span>${esc(t("acctRating"))}</span></div>`+cell(p.helps_given||0,t("acctHelped"))+cell(historyCount!=null?historyCount:"–",t("acctJobs"));
+  const box=$("#acct-last");
+  try{const {data}=await sb.from("help_requests").select("*").or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(1);
+    const r=data&&data[0];
+    if(!r){box.innerHTML=`<div class="hist-empty">${esc(t("acctNoJobs"))}</div>`;$("#mm-history").classList.add("hidden");return;}
+    if(!histRows.find(x=>x.id===r.id))histRows=[r,...histRows];
+    box.innerHTML=histRowHtml(r);$("#mm-history").classList.remove("hidden");
+    $$("#acct-last [data-hid]").forEach(b=>b.onclick=()=>openHistDetail(b.dataset.hid));}
+  catch(e){box.innerHTML="";}}
+async function openMyProfile(){showSheet("sh-myprofile");const p=profile||{};
+  $("#prof-avatar").innerHTML=avatarHtml(p);$("#prof-name").innerHTML=esc(p.first_name||"")+vb(p,true);
+  $("#prof-since").textContent=p.created_at?t("memberSince",{d:new Date(p.created_at).toLocaleDateString([],{month:"long",year:"numeric"})}):"";
+  const rr=$("#prof-rating");
+  const paint=(rep)=>{const n=rep&&rep.ratings||0;
+    rr.innerHTML=p.rating!=null&&n?`<b>${Number(p.rating).toFixed(1)}</b><span class="stars">${"★".repeat(Math.round(p.rating))}<i>${"★".repeat(5-Math.round(p.rating))}</i></span><small>${esc(n===1?t("ratingFrom1"):t("ratingFrom",{n}))}</small>`
+      :`<small>${esc(t("noRatingYet"))}</small>`;
+    $("#prof-badges").innerHTML=rep?badgesHtml(rep,p):"";};
+  paint(null);try{const rep=await reputation(user.id);paint(rep);}catch(e){}
+  $("#prof-week-sec").classList.toggle("hidden",!isHelper());weekAt=0;renderWeek();loadWeek();}
+/* back returns to the page you came from; a page opened from the map goes back to the map */
+function goBackTo(id){let from=pageFrom[openSheet];if(from&&(from===openSheet||pageFrom[from]===openSheet))from=null;if(from===null){hideSheet();return;}if(from)id=from;
+  goingBack=true;try{goTo(id);}finally{goingBack=false;}}
+/* close a form and land back on the page it was opened from (or the map) */
+function closeToPrev(){const f=pageFrom[openSheet];if(!f){hideSheet();return;}goingBack=true;try{goTo(f);}finally{goingBack=false;}}
+function goTo(id){if(id==="sh-history")openHistory();else if(id==="sh-menu")openMenu();else if(id==="sh-myprofile")openMyProfile();
+  else if(id==="sh-help")openHelp();else showSheet(id);}
+/* swipe in from the left edge of a page to go back */
+document.addEventListener("scroll",e=>{const pg=e.target;if(!pg||!pg.classList||!pg.classList.contains("page"))return;const bar=pg.querySelector(":scope>.page-bar");if(bar)bar.classList.toggle("scrolled",pg.scrollTop>4);},true);
+(function edgeBack(){let sh=null,x0=0,y0=0,dx=0;
+  document.addEventListener("touchstart",e=>{const pg=e.target.closest(".sheet.page.on");if(!pg||e.touches[0].clientX>28){sh=null;return;}
+    sh=pg;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!sh)return;dx=e.touches[0].clientX-x0;const dy=Math.abs(e.touches[0].clientY-y0);
+    if(dy>dx&&dx<20){sh=null;return;}if(dx>0){sh.style.transition="none";sh.style.transform=`translateX(${dx}px)`;if(e.cancelable)e.preventDefault();}},{passive:false});
+  document.addEventListener("touchend",()=>{if(!sh)return;const pg=sh;sh=null;pg.style.transition="";pg.style.transform="";
+    if(dx>90){const b=pg.querySelector("#mate-back,.page-bar [data-page-back],.page-bar [data-help-back],.page-bar [data-close],.sheet-head [data-help-back]");if(b)b.click();}});})();
 
 /* =====================================================================
    Stage 2: the helper side
@@ -785,7 +948,7 @@ let helperState={on:false,until:null,forever:false},availBusy=false,durPick="0";
 let openReqs=[],seenReqs=new Set(),selReq=null,reqMarkers=[],counterRow=null,counterPoll=null,sqlV2=null;
 let job=null,jobPerson=null,jobRoute=null,jobRouteAt=0,reqCounters=[];
 
-function isHelper(){return !!(profile&&(profile.is_helper||lsGet("helper:"+(user&&user.id))==="1"));}
+function isHelper(){return !!(profile&&(profile.is_helper||lsGet("helper:"+(user&&user.id))==="1"))&&mateOk();}
 function myGear(){if(profile&&Array.isArray(profile.gear)&&profile.gear.length)return profile.gear;
   try{return JSON.parse(lsGet("gear:"+(user&&user.id),"[]"));}catch(e){return [];}}
 function myTypes(){if(profile&&Array.isArray(profile.help_types)&&profile.help_types.length)return profile.help_types;
@@ -839,9 +1002,169 @@ async function saveHelper(){
     if(up.error)throw up.error;
     await loadProfile();
     lsSet("helper:"+user.id,"1");lsSet("gear:"+user.id,JSON.stringify(gear));lsSet("types:"+user.id,JSON.stringify(types));lsSet("free:"+user.id,free?"1":"0");
-    toast(local?t("helperSavedLocal"):t("helperSaved"));go("home");
+    if(local)toast(t("helperSavedLocal"));go("home");
   }catch(e){setStatus("#hp-status",authError(e),"err");}
   finally{btn.disabled=false;}}
+
+/* ---------- becoming a Mate: intro, three steps, then review status or the Mate profile ---------- */
+let mate=null,mateStep="intro",mateEdit=false,mateDocs={licence:null,selfie:null,insurance:null},mateSel={types:[],gear:[],free:false},mateDocKind=null,mateBusy=false,mateAgreed=false;
+const MATE_DOCS=[["licence","mateDocLicence","mateDocLicenceSub","doc"],["selfie","mateDocSelfie","mateDocSelfieSub","user"],["insurance","mateDocIns","mateDocInsSub","shield"]];
+/* verified Mates: a green check next to their name; "full" also writes "Verified" */
+function vb(p,full){return p&&p.verified?`<span class="vbadge${full?" full":""}" title="${esc(t("vbTitle"))}" aria-label="${esc(t("vbTitle"))}">${IC.check}${full?`<span>${esc(t("vbShort"))}</span>`:""}</span>`:"";}
+function isPdfDoc(d){return /^data:application\/pdf/.test(d||"");}
+function mateStatus(){return mate&&mate.status||null;}
+/* null = the database update isn't there yet: behave as before */
+function mateOk(){const s=mateStatus();return s===null||s==="approved"||s==="legacy";}
+async function loadMate(){try{const {data,error}=await sb.rpc("my_mate_status");if(error)throw error;mate=data||null;}catch(e){mate=null;}
+  renderMateTile();renderAvail();renderHome();
+  /* first time we see an approval: show the Mate profile with a welcome */
+  if(mate&&mate.status==="approved"&&lsGet("mateWelcome:"+user.id)!=="1"){lsSet("mateWelcome:"+user.id,"1");
+    if(!openSheet&&view==="home"&&!active&&!job)setTimeout(()=>openMate("welcome"),900);}}
+function renderMateTile(){const v=$("#tile-helper .v");if(!v)return;const s=mateStatus();
+  v.textContent=s===null?(isHelper()?t("tileHelperOn"):t("tileHelperV")):
+    mate.pending?t("mateTilePending"):s==="approved"?t("mateTileApproved"):s==="legacy"?t("mateTileLegacy"):s==="rejected"?t("mateTileRejected"):t("mateTileNone");}
+function openMate(why){showSheet("sh-mate");mateEdit=false;
+  const s=mateStatus();
+  mateSel={types:myTypes().slice(),gear:myGear().slice(),free:!!(profile&&profile.free_help)||lsGet("free:"+user.id)==="1"};
+  mateStep=mate&&mate.pending?"pending":(s==="approved"||s==="legacy"||(s===null&&isHelper()))?"profile":"intro";
+  mateWelcome=why==="welcome";renderMate();$("#sh-mate").scrollTop=0;}
+let mateWelcome=false;
+function mateBack(){
+  if(mateStep===2||mateStep===3){mateStep--;renderMate();return;}
+  if(mateStep===1){mateStep=mateEdit?(mate&&mate.pending?"pending":"profile"):"intro";mateEdit=false;renderMate();return;}
+  goBackTo("sh-myprofile");}
+function chipRow(list,sel,label){return list.map(([v,txt])=>`<button class="chip${sel.includes(v)?" on":""}" type="button" data-v="${esc(v)}" aria-pressed="${sel.includes(v)}">${esc(txt)}</button>`).join("");}
+const typeList=()=>HELP_TYPES.filter(h=>h.id!=="other").map(h=>[h.id,h.db]);
+const gearList=()=>GEAR.map(g=>[g,(S.gear||{})[g]||g]);
+function mateHelpFields(){return `
+  <div class="field"><label>${esc(t("canHelpWith"))}</label><div class="chips mate-chips" id="mt-types">${chipRow(typeList(),mateSel.types)}</div></div>
+  <div class="field"><label>${esc(t("gearCarry"))}</label><div class="chips mate-chips" id="mt-gear">${chipRow(gearList(),mateSel.gear)}</div></div>
+  <label class="toggle"><input type="checkbox" id="mt-free"${mateSel.free?" checked":""}><span>${esc(t("helpFree"))}</span></label>`;}
+function wireHelpFields(){
+  $$("#mt-types .chip").forEach(b=>b.onclick=()=>{const on=b.classList.toggle("on");b.setAttribute("aria-pressed",on);
+    mateSel.types=$$("#mt-types .chip.on").map(x=>x.dataset.v);const n=$("#mt-need");if(n)n.remove();});
+  $$("#mt-gear .chip").forEach(b=>b.onclick=()=>{const on=b.classList.toggle("on");b.setAttribute("aria-pressed",on);mateSel.gear=$$("#mt-gear .chip.on").map(x=>x.dataset.v);});
+  const f=$("#mt-free");if(f)f.onchange=()=>{mateSel.free=f.checked;};}
+function mateNeed(el,key){if(!el)return;const old=$("#mt-need");if(old)old.remove();
+  const n=document.createElement("div");n.id="mt-need";n.className="need-note";n.setAttribute("role","alert");n.textContent=t(key);
+  el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");el.after(n);el.scrollIntoView({behavior:"smooth",block:"center"});}
+function renderMate(){const body=$("#mate-body"),foot=$("#mate-foot"),stepEl=$("#mate-step");
+  const num=typeof mateStep==="number"&&!mateEdit;
+  stepEl.textContent=num?t("mateStepOf",{n:mateStep}):"";
+  stepEl.innerHTML=num?`<span class="dots">${[1,2,3].map(i=>`<i class="${i<=mateStep?"on":""}"></i>`).join("")}</span>${esc(t("mateStepOf",{n:mateStep}))}`:"";
+  const s=mateStatus();let h="",f="";
+  if(mateStep==="intro"){
+    const note=s==="rejected"?`<div class="mate-note warn">${IC.info}<span>${esc(mate.reason?t("mateRejectedNote",{reason:mate.reason}):t("mateRejectedNoReason"))}</span></div>`:
+      s==="legacy"?`<div class="mate-note">${IC.shield}<span>${esc(t("mateLegacyNote"))}</span></div>`:"";
+    const need=[["doc","mateNeedLicence","mateNeedLicenceSub"],["user","mateNeedSelfie","mateNeedSelfieSub"],["shield","mateNeedIns","mateNeedInsSub"],["clock","mateNeedTime","mateNeedTimeSub"]];
+    h=`<div class="mate-hero"><span class="mh-ic">${IC.handshake}</span><h1 class="pg-title">${esc(t("mateIntroTitle"))}</h1><p>${esc(t("mateIntroSub"))}</p></div>${note}
+      <section class="pg-sec"><div class="pg-sec-h"><h3>${esc(t("mateNeedH"))}</h3></div><div class="menu-list mate-need">${need.map(([ic,a,b])=>`<div class="menu-item"><span class="mn-ic">${IC[ic]||""}</span><span class="t"><b>${esc(t(a))}</b><small>${esc(t(b))}</small></span></div>`).join("")}</div></section>
+      <section class="pg-sec"><div class="pg-sec-h"><h3>${esc(t("mateHowH"))}</h3></div><ol class="mate-how">${["mateHow1","mateHow2","mateHow3","mateHow4"].map(k=>`<li>${esc(t(k))}</li>`).join("")}</ol></section>
+      <p class="mate-privacy">${IC.lock}<span>${esc(t("matePrivacy"))}</span></p>`;
+    f=`<button class="btn" id="mt-go"><span>${esc(s==="rejected"?t("mateTryAgain"):s==="legacy"?t("mateGetVerified"):t("mateStart"))}</span></button>`;}
+  else if(mateStep===1){
+    h=`<h1 class="pg-title">${esc(t("mateS1Title"))}</h1><p class="muted small">${esc(t("mateS1Sub"))}</p>${mateHelpFields()}`;
+    f=`<button class="btn" id="mt-go"><span>${esc(mateEdit?t("mateSaveChanges"):t("mateContinue"))}</span></button>`;}
+  else if(mateStep===2){
+    h=`<h1 class="pg-title">${esc(t("mateS2Title"))}</h1><p class="muted small">${esc(t("mateS2Sub"))}</p>
+      <div class="mate-docs" id="mt-docs">${MATE_DOCS.map(([k,a,b,ic])=>{const ph=mateDocs[k];
+        return `<button class="mate-doc${ph?" has":""}" type="button" data-doc="${k}">
+          <span class="md-thumb${ph&&isPdfDoc(ph)?" pdf":""}">${ph?(isPdfDoc(ph)?IC.doc+"<i>PDF</i>":`<img src="${esc(ph)}" alt="">`):IC[ic]}</span>
+          <span class="t"><b>${esc(t(a))}</b><small>${esc(t(b))}</small></span>
+          <span class="md-act">${ph?IC.check+esc(t("mateRetake")):esc(k==="selfie"?t("mateTakeSelfie"):t("mateAddPhoto"))}</span></button>`;}).join("")}</div>
+      <p class="mate-privacy">${IC.lock}<span>${esc(t("matePrivacy"))}</span></p>`;
+    f=`<button class="btn" id="mt-go"><span>${esc(t("mateContinue"))}</span></button>`;}
+  else if(mateStep===3){
+    const tn=mateSel.types.map(id=>(HELP_TYPES.find(x=>x.id===id)||{}).db).filter(Boolean),gn=gearNames(mateSel.gear);
+    h=`<h1 class="pg-title">${esc(t("mateS3Title"))}</h1><p class="muted small">${esc(t("mateS3Sub"))}</p>
+      <div class="menu-list mate-sum">
+        <button class="menu-item" type="button" data-step="1"><span class="t"><small>${esc(t("mateHelpsWith"))}</small><b>${esc(tn.join(", "))}</b>${mateSel.free?`<small>${esc(t("mateFree"))}</small>`:""}</span><span class="go">${IC.back}</span></button>
+        <button class="menu-item" type="button" data-step="1"><span class="t"><small>${esc(t("mateGearLbl"))}</small><b>${esc(gn.length?gn.join(", "):t("mateNoGear"))}</b></span><span class="go">${IC.back}</span></button>
+        <button class="menu-item" type="button" data-step="2"><span class="t"><small>${esc(t("mateIdPhotos"))}</small><span class="mate-thumbs">${MATE_DOCS.map(([k])=>isPdfDoc(mateDocs[k])?`<span class="pdf">${IC.doc}<i>PDF</i></span>`:`<img src="${esc(mateDocs[k]||"")}" alt="">`).join("")}</span></span><span class="go">${IC.back}</span></button>
+      </div>
+      <label class="check" id="mt-agree-row"><input type="checkbox" id="mt-agree"${mateAgreed?" checked":""}><span>${esc(t("mateAgree"))}</span></label>`;
+    f=`<button class="btn" id="mt-go"><span>${esc(t("mateSend"))}</span></button>`;}
+  else if(mateStep==="pending"){
+    const when=mate&&mate.submitted_at?whenTxt(mate.submitted_at):"";
+    h=`<div class="mate-hero"><span class="mh-ic wait">${IC.clock}</span><h1 class="pg-title">${esc(t("matePendingTitle"))}</h1><p>${esc(t("matePendingSub"))}</p></div>
+      ${s==="legacy"?`<div class="mate-note">${IC.check}<span>${esc(t("matePendingLegacy"))}</span></div>`:""}
+      <ol class="mate-tl"><li class="done"><b>${esc(t("mateTlSent"))}</b><small>${esc(when)}</small></li>
+        <li class="now"><b>${esc(t("mateTlReview"))}</b><small>${esc(t("mateTlReviewSub"))}</small></li>
+        <li><b>${esc(t("mateTlDone"))}</b><small>${esc(t("mateTlDoneSub"))}</small></li></ol>
+      <div class="menu-list"><button class="menu-item" type="button" id="mt-edit">${IC.handshake}<span class="t">${esc(t("mateEditHelp"))}</span><span class="go">${IC.back}</span></button></div>`;}
+  else if(mateStep==="profile"){
+    const ok=s==="approved"||(profile&&profile.verified);
+    h=`${mateWelcome?`<div class="mate-hero"><span class="mh-ic ok">${IC.check}</span><h1 class="pg-title">${esc(t("mateWelcomeTitle"))}</h1><p>${esc(t("mateWelcomeSub"))}</p></div>`:
+        `<h1 class="pg-title">${esc(t("mateProfileTitle"))}</h1>`}
+      ${ok?`<div class="mate-badge">${IC.shield}<span><b>${esc(t("mateVerified"))}</b>${mate&&mate.reviewed_at?`<small>${esc(t("mateSince",{d:new Date(mate.reviewed_at).toLocaleDateString([],{month:"long",day:"numeric",year:"numeric"})}))}</small>`:""}</span></div>`:
+        s==="legacy"?`<button class="mate-cta" type="button" id="mt-verify">${IC.shield}<span class="t"><b>${esc(t("mateGetVerified"))}</b><small>${esc(t("mateGetVerifiedSub"))}</small></span><span class="go">${IC.back}</span></button>`:""}
+      <section class="pg-sec"><div class="pg-sec-h"><h3>${esc(t("mateCarH"))}</h3></div>
+        <div class="menu-list"><button class="menu-item" type="button" id="mt-car">${IC.car}<span class="t" id="mt-car-t">${esc(t("mateCarNone"))}</span><span class="v">${esc(t("mateCarEdit"))}</span></button></div></section>
+      ${mateHelpFields()}`;
+    f=`<button class="btn" id="mt-save"><span>${esc(t("mateSaveChanges"))}</span></button>`;}
+  body.innerHTML=h;foot.innerHTML=f;foot.classList.toggle("hidden",!f);
+  wireHelpFields();
+  const go=$("#mt-go");if(go)go.onclick=mateNext;
+  $$("#mate-body [data-doc]").forEach(b=>b.onclick=()=>{mateDocKind=b.dataset.doc;const inp=mateDocKind==="selfie"?$("#mate-file-selfie"):$("#mate-file");inp.value="";inp.click();});
+  $$("#mate-body [data-step]").forEach(b=>b.onclick=()=>{mateStep=Number(b.dataset.step);renderMate();$("#sh-mate").scrollTop=0;});
+  const ag=$("#mt-agree");if(ag)ag.onchange=()=>{mateAgreed=ag.checked;const n=$("#mt-need");if(n)n.remove();};
+  const ed=$("#mt-edit");if(ed)ed.onclick=()=>{mateEdit=true;mateStep=1;renderMate();};
+  const vf=$("#mt-verify");if(vf)vf.onclick=()=>{mateWelcome=false;mateStep=mateSel.types.length?2:1;renderMate();$("#sh-mate").scrollTop=0;};
+  const sv=$("#mt-save");if(sv)sv.onclick=async()=>{if(!mateSel.types.length){mateNeed($("#mt-types"),"mateNeedTypes");return;}
+    sv.disabled=true;try{await saveMateSel();sv.querySelector("span").textContent=t("mateSavedOk");setTimeout(()=>{if(sv.isConnected)sv.querySelector("span").textContent=t("mateSaveChanges");},1600);}
+    catch(e){toast(authError(e),"err");}finally{sv.disabled=false;}};
+  const car=$("#mt-car");if(car){car.onclick=()=>openCar(false);
+    sb.rpc("get_my_vehicle").then(({data})=>{const v=(Array.isArray(data)?data[0]:data)||{};const el=$("#mt-car-t");
+      if(el&&(v.make||v.plate))el.innerHTML=`<b>${esc([v.colour,v.make].filter(Boolean).join(" "))}</b><small>${esc(v.plate||"")}</small>`;}).catch(()=>{});}}
+async function mateNext(){
+  if(mateStep==="intro"){mateStep=1;renderMate();$("#sh-mate").scrollTop=0;return;}
+  if(mateStep===1){if(!mateSel.types.length){mateNeed($("#mt-types"),"mateNeedTypes");return;}
+    if(mateEdit){const b=$("#mt-go");b.disabled=true;try{await saveMateSel();mateEdit=false;mateStep=mate&&mate.pending?"pending":"profile";renderMate();}catch(e){toast(authError(e),"err");}finally{b.disabled=false;}return;}
+    mateStep=2;renderMate();$("#sh-mate").scrollTop=0;return;}
+  if(mateStep===2){if(!mateDocs.licence||!mateDocs.selfie||!mateDocs.insurance){mateNeed($("#mt-docs"),"mateNeedPhotos");return;}
+    mateStep=3;renderMate();$("#sh-mate").scrollTop=0;return;}
+  if(mateStep===3){if(!mateAgreed){mateNeed($("#mt-agree-row"),"mateNeedAgree");return;}
+    if(mateBusy)return;mateBusy=true;const b=$("#mt-go");b.disabled=true;b.innerHTML=`<span class="spin"></span>${esc(t("mateSending"))}`;
+    try{await saveMateSel();
+      const {error}=await sb.rpc("submit_mate_application",{p_licence:mateDocs.licence,p_selfie:mateDocs.selfie,p_insurance:mateDocs.insurance});
+      if(error)throw error;
+      mateDocs={licence:null,selfie:null,insurance:null};mateAgreed=false;await loadMate();
+      mateStep="pending";if(mate)mate.pending=true;renderMate();$("#sh-mate").scrollTop=0;}
+    catch(e){toast(isMissingFn(e)?t("tryAgain"):authError(e),"err");if(b.isConnected){b.disabled=false;b.innerHTML=`<span>${esc(t("mateSend"))}</span>`;}}
+    finally{mateBusy=false;}}}
+/* what you help with: kept on the profile; is_helper only switches on once you're allowed to take jobs */
+async function saveMateSel(){const types=mateSel.types,gear=mateSel.gear,free=mateSel.free;
+  const helpOffered=types.map(id=>(HELP_TYPES.find(h=>h.id===id)||{}).db).filter(Boolean);
+  const row={help_types:types,gear,free_help:free,help_offered:helpOffered,helper_confirmed_at:new Date().toISOString()};
+  if(mateOk()&&mateStatus()!==null)row.is_helper=true;
+  const up=await sb.from("profiles").update(row).eq("id",user.id);if(up.error)throw up.error;
+  lsSet("gear:"+user.id,JSON.stringify(gear));lsSet("types:"+user.id,JSON.stringify(types));lsSet("free:"+user.id,free?"1":"0");
+  await loadProfile();renderAvail();}
+async function pickMateDoc(inp){const f=inp.files&&inp.files[0];if(!f||!mateDocKind)return;
+  const isPdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name||"");
+  if(isPdf&&mateDocKind!=="selfie"){
+    if(f.size>5*1024*1024){toast(t("matePdfBig"),"err");return;}
+    try{mateDocs[mateDocKind]=await new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).replace(/^data:[^;]*;/,"data:application/pdf;"));r.onerror=bad;r.readAsDataURL(f);});}
+    catch(e){toast(t("matePhotoFail"),"err");}
+    const n0=$("#mt-need");if(n0)n0.remove();renderMate();return;}
+  try{mateDocs[mateDocKind]=await shrinkPhoto(f,[[1600,.85],[1400,.8],[1200,.72]],1500000);}
+  catch(e){toast(t("matePhotoFail"),"err");}
+  const n=$("#mt-need");if(n)n.remove();renderMate();}
+
+/* the car you're driving today: asked when you go available (at most every 8 hours) */
+let carThen=null;
+async function openCar(then){carThen=then;showSheet("sh-car");
+  $("#car-make").placeholder=t("makePh");$("#car-colour").placeholder=t("colourPh");$("#car-plate").placeholder=t("platePh");
+  try{const {data}=await sb.rpc("get_my_vehicle");const v=(Array.isArray(data)?data[0]:data)||{};
+    $("#car-make").value=v.make||"";$("#car-colour").value=v.colour||"";$("#car-plate").value=v.plate||"";}catch(e){}}
+async function saveCar(){const make=$("#car-make").value.trim(),colour=$("#car-colour").value.trim(),plate=$("#car-plate").value.trim().toUpperCase();
+  const old=$("#car-need");if(old)old.remove();
+  if(!make||!colour||!plate){const n=document.createElement("div");n.id="car-need";n.className="need-note";n.setAttribute("role","alert");n.textContent=t("carNeed");$("#btn-car-go").before(n);return;}
+  const b=$("#btn-car-go");b.disabled=true;
+  try{const {error}=await sb.rpc("save_my_vehicle",{p_make:make.slice(0,60),p_colour:colour.slice(0,30),p_plate:plate.slice(0,12)});if(error)throw error;
+    lsSet("carAt:"+user.id,String(Date.now()));const then=carThen;carThen=null;
+    if(then){hideSheet();setAvailable(true,true,true);}else{closeToPrev();if(openSheet==="sh-mate")renderMate();}}
+  catch(e){toast(authError(e),"err");}finally{b.disabled=false;}}
 
 /* ---------- available switch ---------- */
 async function loadShift(){if(!isHelper())return;
@@ -871,8 +1194,8 @@ async function setNotify(on){const sw=$("#notify-switch");sw.disabled=true;
   try{lsSet("notify:"+user.id,on?"1":"0");
     if(on){if(!helperState.on){if(!myPos){toast(t("needLocForAvail"),"err");startLocation();lsSet("notify:"+user.id,"0");return;}
         const ok=await startNotifyShift(true);if(!ok){lsSet("notify:"+user.id,"0");toast(t("notifyFailed"),"err");return;}notifyRenewAt=Date.now();}
-      toast(t("notifyStarted"));}
-    else{if(!helperState.on)await stopNotifyShift();toast(t("notifyStopped"));}}
+      }
+    else{if(!helperState.on)await stopNotifyShift();}}
   finally{sw.disabled=false;renderAvail();}}
 function renderAvail(){const card=$("#avail-card");const on=helperState.on;
   const nOn=notifyOn();$("#notify-row").classList.toggle("hidden",on);$("#notify-switch").checked=nOn;
@@ -880,9 +1203,17 @@ function renderAvail(){const card=$("#avail-card");const on=helperState.on;
   card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
   $("#avail-switch").checked=on;
   $("#avail-sub").textContent=on?(helperState.forever?t("availOnUntil"):t("availOn",{t:new Date(helperState.until).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})):t("availOff");
+  /* storm on the way: the same card says so, instead of a separate banner */
+  const st=!!storm;card.classList.toggle("storm",st&&!on);$("#avail-storm-ic").classList.toggle("hidden",!st||on);
+  $("#avail-title").textContent=st&&!on?t("stormAvailTitle"):t("availTitle");
+  if(st&&!on)$("#avail-sub").textContent=stormLine();else if(st&&on)$("#avail-sub").textContent+=" · "+t("stormThanks");
   $("#avail-dur").classList.add("hidden");card.classList.remove("picking");
   $("#tile-helper").querySelector(".v").textContent=isHelper()?t("tileHelperOn"):t("tileHelperV");}
-async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
+async function setAvailable(on,carOk,skipVerify){
+  /* helpers from before the ID check: ask them to verify each time they go online (until they've sent it) */
+  if(on&&!skipVerify&&mate&&mate.status==="legacy"&&!mate.pending){showSheet("sh-verify");renderAvail();return;}
+  if(on&&!carOk&&Date.now()-Number(lsGet("carAt:"+user.id,"0"))>8*3600e3){openCar(true);renderAvail();return;}
+  if(availBusy)return;availBusy=true;$("#avail-switch").disabled=true;
   try{
     if(on){
       if(isPaused()){toast(t("pausedTitle"),"err");return;}
@@ -892,9 +1223,9 @@ async function setAvailable(on){if(availBusy)return;availBusy=true;$("#avail-swi
       if(error)throw error;const row=Array.isArray(data)?data[0]:data;
       helperState={on:true,until:row&&row.expires_at||new Date(Date.now()+hours*3600e3).toISOString(),forever};
       lsSet("forever:"+user.id,forever?"1":"0");lsSet("availOn:"+user.id,"1");
-      await pushPresence(true);startHelperLoops();toast(t("availStarted"));
+      await pushPresence(true);startHelperLoops();
       ensurePush().catch(()=>toast(t("pushFailed")));
-    }else{await stopAvailable(false);toast(t("availStopped"));}
+    }else{await stopAvailable(false);}
   }catch(e){toast(authError(e),"err");}
   finally{availBusy=false;$("#avail-switch").disabled=false;renderAvail();renderHome();}}
 async function stopAvailable(ended,signingOut){helperState={on:false,until:null,forever:false};stopHelperLoops();
@@ -1164,7 +1495,7 @@ async function sendCounter(){const r=selReq;const amt=Math.max(1,Math.min(1000,N
   const btn=$("#btn-ct-send");btn.disabled=true;
   try{const {data,error}=await sb.rpc("send_counter_offer",{p_request:r.id,p_amount:amt});
     if(error){if(isMissingFn(error)){sqlV2=false;hideSheet();toast(t("counterUnavailable"),"err");renderOffer();return;}throw error;}
-    counterRow=Array.isArray(data)?data[0]:data;hideSheet();toast(t("counterSent",{name:(r._person&&r._person.first_name)||""}));
+    counterRow=Array.isArray(data)?data[0]:data;hideSheet();
     startCounterPoll();renderOffer();
   }catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
 /* the requester agreed to my price but I no longer want it: tell them (they stay open to other helpers) */
@@ -1189,6 +1520,7 @@ async function acceptRequest(id){const btn=$("#of-accept");if(btn){btn.disabled=
     const {data,error}=await sb.rpc("accept_help_request",{p_id:id});const row=Array.isArray(data)?data[0]:data;
     if(error||!row){const m=(error&&error.message)||"";
       if(/confirming/i.test(m)){toast(t("heldForOther"),"err");return;}
+      if(/MATE_NOT_APPROVED/.test(m)){toast(t("mateNotApproved"),"err");loadMate();go("home");return;}
       toast(/blocked/i.test(m)?"You can't be matched with this person.":t("taken"),"err");pollRequests();go("home");return;}
     clearInterval(counterPoll);counterRow=null;startJob(row,true);
   }catch(e){toast(authError(e),"err");}
@@ -1205,7 +1537,7 @@ async function startJob(row,fresh){job=row;selReq=null;reqMarkers.forEach(m=>m.r
   if(fresh)toast(t("accepted",{name:jobPerson.first_name}));
   go("job");drawJobPin();fetchJobRoute();
   if(fresh){const miss=missingGear(typeFor(row.help_type).id,myGear());
-    if(miss.length)setTimeout(()=>sendChat(t("autoGearMsg",{name:(profile&&profile.first_name)||"Your helper",gear:gearNames(miss)[0].toLowerCase()})),600);}
+    if(miss.length)setTimeout(()=>sendChat(t("autoGearMsg",{name:(profile&&profile.first_name)||"Your Mate",gear:gearNames(miss)[0].toLowerCase()})),600);}
   clearInterval(timers.job);timers.job=setInterval(pollJob,4000);
   clearInterval(timers.jobloc);timers.jobloc=setInterval(pushJobLoc,8000);pushJobLoc();}
 function endJob(msg){stopMatch();clearInterval(timers.job);clearInterval(timers.jobloc);job=null;jobPerson=null;jobRoute=null;
@@ -1236,7 +1568,7 @@ async function fetchJobRoute(){const d=jobDest();if(!d||!myPos)return;jobRouteAt
   catch(e){}}
 function jobStage(){if(!job)return 0;if(job.arrived_at)return 3;const d=jobDest();
   if(d&&myPos&&distKm(myPos,d)<0.12)return 3;return 2;}
-function renderJob(){if(!job||view!=="job")return;const name=jobPerson.first_name||"";const st=jobStage();const ht=typeFor(job.help_type);
+function renderJob(){if(!job||view!=="job")return;if(user&&lsGet("lastJob:"+user.id)!==job.id)lsSet("lastJob:"+user.id,job.id);const name=jobPerson.first_name||"";const st=jobStage();const ht=typeFor(job.help_type);
   const km=jobRoute?jobRoute.km:(jobDest()&&myPos?distKm(myPos,jobDest()):null);
   const eta=jobRoute?`<div class="eta"><b>${jobRoute.min}</b><span>${esc(t("min"))} · ${esc(t("kmAway",{km:jobRoute.km.toFixed(1)}))}</span></div>`
     :km!=null?`<div class="eta"><b>${Math.max(1,Math.round(km*1.4/40*60))}</b><span>${esc(t("min"))} · ${esc(t("kmAway",{km:km.toFixed(1)}))}</span></div>`:"";
@@ -1268,7 +1600,7 @@ async function markArrivedHelper(){if(!job)return;
   try{const {data,error}=await sb.rpc("mark_arrived",{p_request:job.id});
     if(error){if(isMissingFn(error)){localArrived[job.id]=new Date().toISOString();job={...job,arrived_at:localArrived[job.id]};}else throw error;}
     else{const row=Array.isArray(data)?data[0]:data;if(row)job=row;}
-    toast(t("arrivedSent",{name:jobPerson.first_name}));renderJob();}
+    renderJob();}
   catch(e){toast(authError(e),"err");}}
 async function markJobDone(skipAsk){if(!job)return;
   if(!skipAsk&&!(await ask(t("doneTitle"),t("doneText"),t("doneYes"),t("notYet"))))return;
@@ -1292,7 +1624,7 @@ async function pollCounters(){if(!active||active.status!=="open"||sqlV2===false)
     sqlV2=true;const ids=new Set(reqCounters.map(c=>c.id));const rows=data||[];
     const need=rows.filter(c=>!c._p).map(c=>c.helper_id);
     if(need.length){const {data:ps}=await sb.from("profiles").select(PUB_COLS).in("id",need);
-      rows.forEach(c=>c._p=(ps||[]).find(p=>p.id===c.helper_id)||{first_name:"A helper"});}
+      rows.forEach(c=>c._p=(ps||[]).find(p=>p.id===c.helper_id)||{first_name:"A Mate"});}
     if(rows.some(c=>!ids.has(c.id)&&c.status==="pending"))chime();
     const gone=reqCounters.find(c=>c.status==="accepted"&&!rows.find(x=>x.id===c.id));
     if(gone)toast(t("helperPassed",{name:gone._p&&gone._p.first_name||""}));
@@ -1303,10 +1635,10 @@ function countersHtml(){if(!active||active.status!=="open"||!reqCounters.length)
     <div><b>${esc(t("waitConfirm",{name:agreed._p.first_name||"",p:money(agreed.amount)}))}</b><div class="small muted">${esc(t("waitConfirmSub"))}</div></div><span class="spin dark"></span></div></div>`;
   const pend=reqCounters.filter(c=>c.status==="pending"),decl=reqCounters.filter(c=>c.status==="declined");
   return pend.map(c=>`<div class="counter-card"><div style="display:flex;gap:12px;align-items:center"><div class="avatar md">${avatarHtml(c._p)}</div>
-    <div><b>${esc(t("counterFrom",{name:c._p.first_name,p:money(c.amount)}))}</b><div class="small muted">${esc(t("counterFromSub",{p:money(active.offer_amount)}))}${Number(c._p.helps_given)?" · "+esc(t("helpsCount2",{n:c._p.helps_given})):""}</div></div></div>
+    <div><b>${esc(t("counterFrom",{name:c._p.first_name,p:money(c.amount)}))}</b>${vb(c._p,true)}<div class="small muted">${esc(t("counterFromSub",{p:money(active.offer_amount)}))}${Number(c._p.helps_given)?" · "+esc(t("helpsCount2",{n:c._p.helps_given})):""}</div></div></div>
     <div class="row2"><button class="btn ghost slim" data-cdecl="${c.id}">${esc(t("declineCounter"))}</button><button class="btn slim" data-cacc="${c.id}">${esc(t("acceptCounter"))}</button></div></div>`).join("")
     +(decl.length?`<div class="offers-old"><div class="reqs-head"><span class="eyebrow">${esc(t("declinedOffers"))}</span><span class="tiny faint">${esc(t("declinedOffersSub"))}</span></div>
-      ${decl.map(c=>`<div class="offer-row"><div class="avatar sm">${avatarHtml(c._p)}</div><div class="t"><b>${esc(c._p.first_name||"")}</b><span>${esc(money(c.amount))}</span></div>
+      ${decl.map(c=>`<div class="offer-row"><div class="avatar sm">${avatarHtml(c._p)}</div><div class="t"><b>${esc(c._p.first_name||"")}${vb(c._p)}</b><span>${esc(money(c.amount))}</span></div>
       <button class="btn slim" data-cacc="${c.id}">${esc(t("acceptCounter"))}</button></div>`).join("")}</div>`:"");}
 async function respondCounter(id,acc){
   try{const {data,error}=await sb.rpc("respond_counter_offer",{p_id:id,p_accept:acc});if(error)throw error;
@@ -1458,7 +1790,7 @@ async function sendPriceReq(){if(!match)return;const v=Math.round(Number($("#pc-
   try{
     if(match.role==="requester"&&v<matchPrice()){
       /* lower: the helper has to accept it first */
-      if(await sendChat(t("cpReqMsg",{from:money(matchPrice()),to:money(v)}))){closePriceEdit();toast(t("cpSent",{name:match.name}));renderChat(true);}
+      if(await sendChat(t("cpReqMsg",{from:money(matchPrice()),to:money(v)}))){closePriceEdit();renderChat(true);}
       return;}
     if(match.role==="requester"){
       /* higher: the person who asked for help raises it directly (r50); the helper is told in chat */
@@ -1477,7 +1809,7 @@ async function answerPrice(id,kind){if(!match)return;
   catch(e){toast((e&&e.message&&!/fetch|network/i.test(e.message))?e.message:t("pcFailed"),"err");await pollPrice(match.id);renderChat();}}
 function markRead(){if(match)sb.rpc("mark_messages_read",{p_request:match.id}).then(()=>{},()=>{});}
 function openChat(){if(!match)return;
-  $("#chat-avatar").innerHTML=avatarHtml(match.person);$("#chat-name").textContent=match.name;
+  $("#chat-avatar").innerHTML=avatarHtml(match.person);$("#chat-name").innerHTML=esc(match.name)+vb(match.person);
   $("#chat-sub").textContent=typeFor(match.req.help_type).db;
   const q=(match.role==="helper"?S.quickHelper:S.quickRequester)||[];
   $("#chat-quick").innerHTML=q.map(x=>`<button class="chip" type="button">${esc(x)}</button>`).join("");
@@ -1496,9 +1828,21 @@ function renderChat(scroll){if(openSheet!=="sh-chat")return;const el=$("#chat-li
       const cp=cps.find(c=>c.id===m.id);if(cp)return cpCardHtml(cp);const mine=m.sender_id===user.id,auto=/^Heads up from RoadMate/.test(m.body||"");
       const tick=mine&&!auto?`<i class="tick${m.read_at?" read":""}" aria-label="${esc(m.read_at?t("msgRead"):t("msgSent"))}">${m.read_at?"✓✓":"✓"}</i>`:"";
       const rcpt=i===lastMine?`<div class="rcpt">${esc(m.read_at?t("readAt",{t:tm(m.read_at)}):t("msgSent"))}</div>`:"";
+      if(m.is_photo){const ph=chatPhoto(m.id);
+        return `<div class="msg photo${mine?" me":""}">${ph?`<button type="button" data-photo="m:${esc(m.id)}" aria-label="${esc(t("photoTap"))}"><img src="${esc(ph)}" alt="${esc(t("chatPhotoMsg"))}"></button>`:`<span class="ph-wait">${IC.camera}</span>`}<time>${esc(tm(m.created_at))}${tick}</time></div>${rcpt}`;}
       return `<div class="msg${mine?" me":""}${auto?" auto":""}"><span>${esc(m.body)}</span><time>${esc(tm(m.created_at))}${tick}</time></div>${rcpt}`;}).join("")
     :`<p class="small muted chat-empty">${esc(t("chatEmpty"))}</p>`;
   if(scroll||atEnd)el.scrollTop=el.scrollHeight;}
+function chatPhoto(id){const k="m:"+id;if(k in photoCache)return photoCache[k];photoCache[k]=null;
+  sb.rpc("get_chat_photo",{p_message:id}).then(({data})=>{if(data&&/^data:image\//.test(data)){photoCache[k]=data;renderChat(false);}}).catch(()=>{});
+  return null;}
+async function sendChatPhoto(){const inp=$("#chat-photo-file"),f=inp.files&&inp.files[0];inp.value="";if(!f||!match)return;
+  const id=match.id,b=$("#chat-photo");b.disabled=true;
+  try{const ph=await shrinkPhoto(f);const {data,error}=await sb.rpc("send_chat_photo",{p_request:id,p_data:ph});
+    if(error)throw error;const row=Array.isArray(data)?data[0]:data;
+    if(row){photoCache["m:"+row.id]=ph;if(match&&match.id===id&&!chatMsgs.find(x=>x.id===row.id)){chatMsgs.push(row);renderChat(true);}}}
+  catch(e){toast(/block/i.test((e&&e.message)||"")?t("chatBlocked"):t("chatPhotoFailed"),"err");}
+  finally{b.disabled=false;}}
 async function sendChat(text){text=String(text||"").trim().slice(0,500);if(!text||!match)return false;
   const id=match.id;
   const {data,error}=await sb.from("messages").insert({request_id:id,sender_id:user.id,body:text}).select().single();
@@ -1665,14 +2009,14 @@ async function shareTrip(toTrusted){const url=await tripLink();if(!url){toast(t(
   if(toTrusted){const tc=trusted();if(tc){location.href="sms:"+encodeURIComponent(tc.phone)+(/iPhone|iPad/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent(text);return;}}
   if(navigator.share){try{await navigator.share({title:"RoadMate",text});return;}catch(e){if(e&&e.name==="AbortError")return;}}
   try{await navigator.clipboard.writeText(text);toast(t("tripCopied"));}catch(e){toast(url);}}
-function openTrusted(){const tc=trusted()||{};hideSheet(true);
+function openTrusted(){const tc=trusted()||{};
   $("#tc-name").value=tc.name||"";$("#tc-phone").value=tc.phone||"";
   $("#tc-name").placeholder=t("trustedName");$("#tc-phone").placeholder=t("trustedPhone");
   $("#btn-tc-clear").classList.toggle("hidden",!tc.name);showSheet("sh-trusted");}
 function saveTrusted(){const name=$("#tc-name").value.trim().slice(0,40),phone=$("#tc-phone").value.replace(/[^\d+]/g,"").slice(0,16);
   if(!name||phone.replace(/\D/g,"").length<7){toast(t("trustedPhone"),"err");return;}
-  lsSet("trusted:"+user.id,JSON.stringify({name,phone}));hideSheet();toast(t("trustedSaved"));renderMenuExtras();}
-function clearTrusted(){try{localStorage.removeItem("rm2:trusted:"+user.id);}catch(e){}hideSheet();toast(t("trustedCleared"));renderMenuExtras();}
+  lsSet("trusted:"+user.id,JSON.stringify({name,phone}));renderMenuExtras();closeToPrev();}
+function clearTrusted(){try{localStorage.removeItem("rm2:trusted:"+user.id);}catch(e){}renderMenuExtras();closeToPrev();}
 
 /* ---------- reports + blocks ---------- */
 let rpTarget=null,rpReason=null;
@@ -1695,7 +2039,7 @@ async function blockMatch(){if(!match)return;const m=match;hideSheet();
   try{if(m.role==="helper"){await sb.rpc("helper_cancel_request",{p_id:m.id,p_reason:"Felt unsafe",p_note:"Blocked"});endJob(null);}
     else{await sb.rpc("cancel_help_request",{p_id:m.id,p_reason:"Other",p_note:"Blocked"});stopActive();}}catch(e){}
   toast(t("blocked",{name:m.name}));}
-async function openBlocks(){hideSheet(true);showSheet("sh-blocks");const el=$("#blocks-list");el.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
+async function openBlocks(){showSheet("sh-blocks");const el=$("#blocks-list");el.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
   try{const {data,error}=await sb.rpc("list_my_blocks");if(error)throw error;const rows=data||[];
     el.innerHTML=rows.length?rows.map(r=>`<div class="menu-item"><div class="avatar sm">${avatarHtml(r)}</div><span class="t">${esc(r.first_name||"")}</span>
       <button class="btn ghost slim" data-unb="${esc(r.driver_id)}" data-n="${esc(r.first_name||"")}">${esc(t("unblock"))}</button></div>`).join("")
@@ -1762,12 +2106,12 @@ async function sendRating(){if(!rateFor||!rateStars)return;const good=rateStars>
     if(doReport){openReport(who,whoName,id);return true;}return false;};
   if(rateFor.edit){try{const {error}=await sb.rpc("change_rating",{p_request:id,p_stars:rateStars,p_compliments:good?picked:[],p_reason:good?null:picked[0],p_note:$("#rt-note").value.trim()||null});
       if(error){toast(isMissingFn(error)?t("rateChangeOff"):(error.message||t("tryAgain")),"err");return;}
-      rateFor=null;hideSheet();toast(t("rateChanged"));if(!(await after())&&back)openHistDetail(id);}
+      rateFor=null;hideSheet();if(!(await after())&&back)openHistDetail(id);}
     catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}return;}
   try{const r1=await sb.rpc("submit_rating",{p_request:id,p_stars:rateStars});
     const r2=await sb.rpc("save_rating_details",{p_request:id,p_stars:rateStars,p_compliments:good?picked:[],p_reason:good?null:picked[0],p_note:$("#rt-note").value.trim()||null});
     if(r1.error&&(r2.error||!r2.data))throw r1.error;
-    lsSet("rated:"+id,"1");rateFor=null;hideSheet();toast(t("rateThanks"));if(!(await after())&&back)openHistDetail(id);}
+    lsSet("rated:"+id,"1");rateFor=null;hideSheet();if(!(await after())&&back)openHistDetail(id);}
   catch(e){toast(authError(e),"err");}finally{btn.disabled=false;}}
 function skipRating(){if(rateFor&&rateFor.fromHistory){const id=rateFor.id;rateFor=null;hideSheet();openHistDetail(id);return;}if(rateFor){lsSet("rated:"+rateFor.id,"1");sb.rpc("dismiss_rating",{p_request:rateFor.id}).then(()=>{},()=>{});}rateFor=null;hideSheet();}
 async function checkPendingRating(){if(active||job)return;
@@ -1788,15 +2132,17 @@ function repLine(p,rep){const stars=rep?rep.stars:(Number(p&&p.rating)>0&&Number
   const helps=rep?rep.helps:Number(p&&p.helps_given)||0;const bits=[];
   if(stars)bits.push(`<span class="stars-inline">${IC.star}${Number(stars).toFixed(1)}</span>`);
   bits.push(esc(helps?t("helpsCount",{n:helps}):t("newHere")));return bits.join(" · ");}
-function badgesHtml(rep,p){let list=rep&&Array.isArray(rep.badges)?rep.badges:[];
-  if(!rep){if(p&&p.verified)list.push("verified");if(Number(p&&p.helps_given)>=1)list.push("first_help");if(Number(p&&p.helps_given)>=10)list.push("ten_helps");}
+function badgesHtml(rep,p){let list=rep&&Array.isArray(rep.badges)?rep.badges.slice():[];
+  /* "Verified" is shown as the green check next to the name, so it is never a pill here */
+  list=list.filter(b=>b!=="verified");
+  if(!rep){if(Number(p&&p.helps_given)>=1)list.push("first_help");if(Number(p&&p.helps_given)>=10)list.push("ten_helps");}
   const top=rep&&Array.isArray(rep.top_compliments)?rep.top_compliments:[];
   if(!list.length&&!top.length)return "";
   return `<div class="badges">${list.map(b=>`<span class="pill badge-${b}">${esc((S.badges||{})[b]||b)}</span>`).join("")}${top.map(c=>`<span class="pill">${esc(c.name)}${c.n>1?" ×"+c.n:""}</span>`).join("")}</div>`;}
 async function decorateCard(sel,uid,person){const rep=await reputation(uid);const el=$(sel);if(!el)return;
   const line=el.querySelector("[data-rep]");if(line)line.innerHTML=repLine(person,rep);
   const b=el.querySelector("[data-badges]");if(b)b.innerHTML=badgesHtml(rep,person);}
-async function openMe(){hideSheet(true);showSheet("sh-me");
+async function openMe(){showSheet("sh-me");
   $("#me-avatar").innerHTML=avatarHtml(profile);$("#me-name").textContent=profile.first_name||"";$("#me-sub").textContent="";
   const body=$("#me-body");body.innerHTML=`<div class="menu-item"><span class="spin"></span></div>`;
   const rep=await reputation(user.id);repCache.delete(user.id);
@@ -1819,7 +2165,6 @@ function renderStanding(){const el=$("#standing");if(!el)return;const st=standin
 
 /* ---------- menu extras + waitlist ---------- */
 function renderMenuExtras(){const tc=trusted();$("#mi-trusted-v").textContent=tc?tc.name:t("trustedNone");}
-async function checkAdmin(){try{const {data}=await sb.rpc("is_admin");$("#mi-admin").classList.toggle("hidden",data!==true);}catch(e){}}
 async function joinWaitlist(){const a=myPos?[Math.round(myPos[0]*10)/10,Math.round(myPos[1]*10)/10]:[null,null];
   try{const {error}=await sb.from("waitlist").upsert({user_id:user.id,area_lat:a[1],area_lng:a[0]});if(error&&!/relation|PGRST205|does not exist/i.test(error.message||""))throw error;}
   catch(e){toast(t("tryAgain"),"err");return;}
@@ -1859,15 +2204,43 @@ function wire(){
   $("#auth-email").placeholder=t("emailPh");$("#auth-pass").placeholder=t("passPh");$("#reset-pass").placeholder=t("passPh");
   $("#auth-legal").innerHTML=legalLinks(t("authLegal"));
   $("#app-version").textContent=t("version",{v:APP_VERSION})+(IS_PREVIEW?" · preview":"");
+  /* hidden screen test: tap the version 5 times. Coloured bars show which height reaches the bottom of the screen. */
+  {let n=0,tm=null;$("#app-version").addEventListener("click",()=>{n++;clearTimeout(tm);tm=setTimeout(()=>n=0,1500);if(n<5)return;n=0;
+    const old=document.getElementById("diag");if(old){old.remove();return;}
+    const d=document.createElement("div");d.id="diag";
+    const bars=[["100%","#e11d48","A"],["100vh","#f59e0b","B"],["100lvh","#16a34a","C"],["100dvh","#2563eb","D"],[screen.height+"px","#9333ea","E"]];
+    const probe=document.createElement("div");probe.style.cssText="position:fixed;top:0;left:0;width:1px;visibility:hidden";document.body.appendChild(probe);
+    const h=v=>{probe.style.height=v;return Math.round(probe.getBoundingClientRect().height);};
+    const ins=document.createElement("div");ins.style.cssText="position:fixed;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)";document.body.appendChild(ins);
+    const cs=getComputedStyle(ins);const info=`inner ${innerHeight} · client ${document.documentElement.clientHeight} · vv ${Math.round(visualViewport?visualViewport.height:0)} · screen ${screen.height} · safe top ${cs.paddingTop} bottom ${cs.paddingBottom} · standalone ${navigator.standalone?"yes":"no"}`;
+    ins.remove();
+    d.style.cssText="position:fixed;inset:0;z-index:9999;pointer-events:auto;background:rgba(255,255,255,.0)";
+    d.innerHTML=bars.map((b,i)=>`<div style="position:fixed;top:0;left:${2+i*18}%;width:16%;height:${b[0]};background:${b[1]};opacity:.85;color:#fff;font:700 18px system-ui;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px">${b[2]}</div>`).join("")+
+      `<div style="position:fixed;top:0;bottom:0;right:0;width:6%;background:#111"></div>`+
+      `<div style="position:fixed;left:8px;right:8px;top:40%;background:#fff;color:#111;font:600 13px/1.4 system-ui;padding:10px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.3)">${bars.map(b=>`${b[2]} ${b[0]} = ${h(b[0])}`).join(" · ")}<br>${info}<br>Tap anywhere to close.</div>`;
+    probe.remove();d.addEventListener("click",()=>d.remove());document.body.appendChild(d);});}
   $$("#auth-mode button").forEach(b=>b.onclick=()=>{authMode=b.dataset.mode;renderAuthMode();});renderAuthMode();
   $("#auth-form").addEventListener("submit",onAuthSubmit);
   $("#btn-forgot").onclick=onForgot;$("#btn-google").onclick=onGoogle;$("#btn-reset").onclick=onResetSave;
   $("#btn-onb").onclick=onOnboard;$("#btn-onb-out").onclick=signOut;
-  $("#btn-menu").onclick=()=>showSheet("sh-menu");
-  $("#mm-profile").onclick=()=>showSheet("sh-myprofile");$("#mm-safety").onclick=()=>showSheet("sh-safetymenu");$("#mm-settings").onclick=()=>showSheet("sh-settings");
-  $$("[data-menu-back]").forEach(b=>b.onclick=()=>showSheet("sh-menu"));
-  $("#sh-menu .menu-user").onclick=()=>showSheet("sh-myprofile");
-  $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}if(openSheet==="sh-call"&&incoming)return;if(confirmResolve)settleConfirm(false);else hideSheet();};
+  $("#btn-menu").onclick=openMenu;
+  $("#mm-profile").onclick=openMyProfile;$("#mm-safety").onclick=()=>showSheet("sh-safetymenu");$("#mm-help").onclick=openHelp;$("#help-send").onclick=sendHelp;$("#help-new").onclick=openHelpNew;$("#hc-send").onclick=sendThreadReply;$$("[data-help-back]").forEach(b=>b.onclick=()=>{helpOpen=null;goingBack=true;try{openHelp();}finally{goingBack=false;}});$("#mm-settings").onclick=()=>showSheet("sh-settings");
+  $$("[data-menu-back]").forEach(b=>b.onclick=openMenu);$$("[data-page-back]").forEach(b=>b.onclick=()=>goBackTo(b.dataset.pageBack));
+  $("#sh-menu .acct-id").onclick=openMyProfile;
+  /* swipe a panel down to close it, like tapping outside it */
+(function sheetSwipe(){let el=null,y0=0,dy=0,t0=0,drag=false,scroll0=0;
+  document.addEventListener("touchstart",e=>{const sh=e.target.closest(".sheet.on:not(.page)");if(!sh||e.touches.length!==1)return;
+    if(e.target.closest("input,textarea,select,.no-swipe,.maplibregl-map"))return;
+    el=sh;y0=e.touches[0].clientY;dy=0;t0=Date.now();drag=false;scroll0=sh.scrollTop;},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!el)return;const d=e.touches[0].clientY-y0;
+    if(!drag){if(d>8&&el.scrollTop<=0&&scroll0<=0){drag=true;el.style.transition="none";}else if(Math.abs(d)>8){el=null;return;}else return;}
+    dy=Math.max(0,d);el.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault();},{passive:false});
+  const end=()=>{if(!el)return;const sh=el;el=null;if(!drag)return;
+    const fast=dy>40&&dy/(Date.now()-t0)>.5,far=dy>Math.min(140,sh.offsetHeight*.25);
+    sh.style.transition="";sh.style.transform="";
+    if(fast||far)$("#scrim").click();};
+  document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);})();
+$("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}if(openSheet==="sh-call"&&incoming)return;if(confirmResolve)settleConfirm(false);else hideSheet();};
   $$("[data-close]").forEach(b=>b.addEventListener("click",()=>hideSheet()));
   $("#confirm-yes").onclick=()=>settleConfirm(true);$("#confirm-no").onclick=()=>settleConfirm(false);
   $$("#theme-seg button").forEach(b=>b.onclick=()=>{lsSet("theme",b.dataset.theme);applyTheme();});
@@ -1875,16 +2248,15 @@ function wire(){
   $("#mi-profile").onclick=()=>{$("#name-input").value=(profile&&profile.first_name)||"";showSheet("sh-name");};
   $("#btn-name-save").onclick=async()=>{const n=$("#name-input").value.trim().split(/\s+/)[0];if(!n){toast(t("needName"),"err");return;}
     const {error}=await sb.from("profiles").update({first_name:n.slice(0,40)}).eq("id",user.id);
-    if(error){toast(t("tryAgain"),"err");return;}profile={...profile,first_name:n.slice(0,40)};renderUser();hideSheet();toast(t("saved"));};
-  $("#mi-history").onclick=()=>{hideSheet();go("history");};
-  $("#tile-history").onclick=()=>go("history");
-  $("#btn-history").onclick=()=>{hideSheet();go("history");};
-  $("#mm-history").onclick=()=>{hideSheet();go("history");};
+    if(error){toast(t("tryAgain"),"err");return;}profile={...profile,first_name:n.slice(0,40)};renderUser();closeToPrev();};
+  $("#mi-history").onclick=openHistory;
+  $("#tile-history").onclick=openHistory;
+  $("#mm-history").onclick=openHistory;
   $("#call-min").onclick=minimizeCall;
   $("#call-pill").onclick=()=>{if(!call)return;setCallUi(call.state);showSheet("sh-call");};
   $("#offers-go-on").onclick=()=>{hideSheet();const sw=$("#avail-switch");if(sw&&!sw.checked){sw.checked=true;setAvailable(true);}};
-  $("#mi-helper").onclick=()=>{hideSheet();$("#tile-helper").click();};
-  $("#tile-helper").onclick=openHelperSetup;
+  $("#mi-helper").onclick=()=>openMate();
+  $("#tile-helper").onclick=()=>openMate();$("#mate-back").onclick=mateBack;$("#mate-file").onchange=e=>pickMateDoc(e.target);$("#mate-file-selfie").onchange=e=>pickMateDoc(e.target);$("#btn-car-go").onclick=saveCar;$("#btn-verify-now").onclick=()=>{hideSheet();openMate();mateWelcome=false;mateStep=mateSel.types.length?2:1;renderMate();};$("#btn-verify-later").onclick=()=>{hideSheet();setAvailable(true,false,true);};
   $("#mi-install").onclick=openInstall;
   $("#btn-install-now").onclick=async()=>{if(!installEvt)return;installEvt.prompt();installEvt=null;hideSheet();};
   $("#btn-signout").onclick=signOut;
@@ -1910,7 +2282,7 @@ function wire(){
   $("#inc-later").onclick=()=>{const prev=incReq;if(prev)skippedReqs.add(prev.id);
     incQueue=incQueue.filter(q=>!prev||q.id!==prev.id);
     if(incQueue.length){incReq=null;showNextIncoming(true);renderReqs();return;}
-    hideSheet();incReq=null;renderReqs();toast(t("incSkipped"));};
+    hideSheet();incReq=null;renderReqs();};
   $("#inc-next").onclick=()=>showNextIncoming(true);
   $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;incQueue=[];hideSheet();incReq=null;if(id)openOffer(id);};
   $("#inc-counter").onclick=async()=>{const id=incReq&&incReq.id;incQueue=[];hideSheet();incReq=null;if(!id)return;
@@ -1938,12 +2310,19 @@ function wire(){
   $("#price").addEventListener("blur",()=>{if(priceVal<1){priceFree=true;priceVal=selType&&selType.price||20;}renderPrice();});
   $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
   $("#btn-send").onclick=sendRequest;
-$("#loc-q").addEventListener("input",()=>{clearTimeout(locTimer);const q=$("#loc-q").value.trim();
-  if(q.length<3){locSeq++;$("#loc-res").classList.add("hidden");return;}locTimer=setTimeout(()=>searchPlaces(q),450);});
-$("#loc-q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(locHits.length&&!$("#loc-res").classList.contains("hidden"))pickPlace(0);}
-  else if(e.key==="Escape")$("#loc-res").classList.add("hidden");});
-$("#loc-res").addEventListener("click",e=>{const b=e.target.closest(".loc-hit");if(b)pickPlace(+b.dataset.i);});
-$("#loc-mine").onclick=useMyLocation;
+$("#chat-photo").onclick=()=>$("#chat-photo-file").click();$("#chat-photo-file").onchange=sendChatPhoto;
+$("#loc-q").addEventListener("focus",()=>{const q=$("#loc-q");q.value="";$("#loc-clear").classList.add("hidden");$("#loc-mine").classList.remove("hidden");locHits=[];
+  $("#loc-res").innerHTML=mineHit();if(mineHit())openLocMenu();});
+$("#loc-mine").addEventListener("pointerdown",e=>e.preventDefault());$("#loc-mine").onclick=useMyLocation;
+$("#loc-q").addEventListener("input",()=>{clearTimeout(locTimer);const q=$("#loc-q").value.trim();$("#loc-clear").classList.toggle("hidden",!q);$("#loc-mine").classList.toggle("hidden",!!q);
+  if(q.length<3){locSeq++;locHits=[];$("#loc-res").innerHTML=mineHit();return;}locTimer=setTimeout(()=>searchPlaces(q),450);});
+$("#loc-q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(locHits.length)pickPlace(0);}
+  else if(e.key==="Escape"){closeLocMenu();$("#loc-q").blur();}});
+$("#loc-q").addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement!==$("#loc-q")){closeLocMenu();$("#loc-clear").classList.add("hidden");renderLocText();}},150));
+$("#loc-res").addEventListener("pointerdown",e=>e.preventDefault());
+$("#loc-res").addEventListener("click",e=>{const b=e.target.closest(".loc-hit");if(!b)return;if(b.dataset.mine)useMyLocation();else pickPlace(+b.dataset.i);});
+$("#loc-clear").addEventListener("pointerdown",e=>e.preventDefault());
+$("#loc-clear").onclick=()=>{const q=$("#loc-q");q.value="";q.focus();q.dispatchEvent(new Event("input"));};
 $("#btn-photo").onclick=()=>$("#req-photo").click();$("#btn-photo-change").onclick=()=>$("#req-photo").click();
 $("#req-photo").onchange=pickReqPhoto;$("#btn-photo-rm").onclick=clearReqPhoto;
   $("#btn-hp-save").onclick=saveHelper;
@@ -1979,5 +2358,5 @@ async function boot(){wire();
   if(data&&data.session){user=data.session.user;afterSignIn();}
   else showScreen("s-auth");}
 
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{steadyHtml();boot();});else{steadyHtml();boot();}
 })();
