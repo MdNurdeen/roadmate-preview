@@ -70,6 +70,7 @@ const IC={
   back:`<svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg>`,
   chevR:`<svg viewBox="0 0 24 24" ${P}><path d="M9 5l7 7-7 7"/></svg>`,
   x:`<svg viewBox="0 0 24 24" ${P}><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  camera:`<svg viewBox="0 0 24 24" ${P}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>`,
   clock:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
   handshake:`<svg viewBox="0 0 24 24" ${P}><path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2l-3.9-3.9a2 2 0 0 0-2.8 0l-.9.9a1.4 1.4 0 0 1-2-2l2.8-2.8a3.6 3.6 0 0 1 4.6-.4l.4.3a3 3 0 0 0 1.8.6H21"/><path d="M21 14.5V6M3 6v8.5l5.5 5.5a1.4 1.4 0 0 0 2-2M3 7h6"/></svg>`,
   info:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg>`,
@@ -502,6 +503,36 @@ function renderPrice(){$("#amount-wrap").classList.toggle("hidden",priceFree);$(
   $("#price-extra").textContent=selType&&selType.extra&&!priceFree?t(selType.extra):"";}
 function stepPrice(d){priceVal=Math.max(5,Math.min(500,Math.round((priceVal+d)/5)*5));renderPrice();}
 
+/* ---------- photo of the problem ---------- */
+let reqPhoto=null;const photoCache={};
+function clearReqPhoto(){reqPhoto=null;$("#req-photo").value="";$("#photo-thumb").classList.add("hidden");$("#btn-photo").classList.remove("hidden");}
+async function shrinkPhoto(file){
+  let src;try{src=await createImageBitmap(file,{imageOrientation:"from-image"});}
+  catch(e){src=await new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src=URL.createObjectURL(file);});}
+  const w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight;if(!w0||!h0)throw new Error("bad image");
+  for(const [max,q] of [[1280,.72],[1024,.62],[800,.55]]){
+    const k=Math.min(1,max/Math.max(w0,h0)),cv=document.createElement("canvas");cv.width=Math.round(w0*k);cv.height=Math.round(h0*k);
+    cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);const url=cv.toDataURL("image/jpeg",q);
+    if(url.length<450000)return url;}
+  throw new Error("too big");}
+async function pickReqPhoto(){const f=$("#req-photo").files&&$("#req-photo").files[0];if(!f)return;
+  const b=$("#btn-photo");b.disabled=true;
+  try{reqPhoto=await shrinkPhoto(f);$("#photo-thumb img").src=reqPhoto;$("#photo-thumb").classList.remove("hidden");b.classList.add("hidden");}
+  catch(e){reqPhoto=null;toast(t("photoBad"),"err");}
+  finally{b.disabled=false;$("#req-photo").value="";}}
+/* loads a request's photo once, then calls back so the card can redraw */
+function requestPhoto(id,redraw){if(id in photoCache)return photoCache[id];photoCache[id]=null;
+  sb.rpc("get_request_photo",{p_request:id}).then(({data})=>{if(data&&/^data:image\//.test(data)){photoCache[id]=data;redraw&&redraw();}}).catch(()=>{});
+  return null;}
+function photoHtml(id,name,redraw){const ph=requestPhoto(id,redraw);if(!ph)return "";
+  return `<button class="oo-photo" type="button" data-photo="${esc(id)}" aria-label="${esc(t("photoTap"))}"><img src="${esc(ph)}" alt="${esc(t("photoFrom",{name:name||""}))}"><span>${esc(t("photoTap"))}</span></button>`;}
+function viewPhoto(id){const ph=photoCache[id];if(!ph)return;
+  const v=document.createElement("div");v.className="photo-view";v.setAttribute("role","dialog");v.setAttribute("aria-modal","true");
+  v.innerHTML=`<img src="${esc(ph)}" alt=""><button type="button" aria-label="${esc(t("photoClose"))}">${IC.x}</button>`;
+  const close=()=>{v.remove();document.removeEventListener("keydown",onKey);};const onKey=e=>{if(e.key==="Escape")close();};
+  v.addEventListener("click",close);document.addEventListener("keydown",onKey);document.body.appendChild(v);}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-photo]");if(b){e.preventDefault();viewPhoto(b.dataset.photo);}});
+
 async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t("pausedTitle"),"err");return;}
   const pos=pinPos||myPos;
   if(!pos||(!pinMoved&&Date.now()-myPosAt>120000)){toast(t("needFreshGps"),"err");startLocation();return;}
@@ -518,6 +549,8 @@ async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t
       offer_amount:offer,note,exact_lat:pos[1],exact_lng:pos[0]}).select().single(),15000);
     if(error)throw error;
     active=data;pinPos=null;$("#note").value="";
+    if(reqPhoto){const ph=reqPhoto;clearReqPhoto();
+      sb.rpc("set_request_photo",{p_request:data.id,p_data:ph}).then(({error})=>{if(error)toast(t("photoFail"),"err");else photoCache[data.id]=ph;});}
     /* you can't be an available helper while you're the one waiting for help */
     const wasHelping=helperState.on;if(wasHelping)await stopAvailable(false);
     toast(wasHelping?t("requestSentHelpOff"):t("requestSent"));startActive();historyCount=(historyCount||0)+1;
@@ -1076,6 +1109,7 @@ function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._pe
     <div class="oo-person"><div class="avatar sm">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${repLine(p,rp)}</span></div>${badgesHtml(rp,p)}</div>
     ${r._miss.length?`<div class="oo-line g">${IC.info}<span>${esc(t("gearWarnShort",{gear:gearText(r._miss)}))}</span></div>`:""}
     ${r.note?`<div class="oo-line n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}
+    ${photoHtml(r.id,p.first_name,renderOffer)}
     <div class="oo-line a">${IC.lock}<span>${esc(t("areaOnly"))}</span></div></div>`;
   $("#of-body").innerHTML=body;
   const name=p.first_name||"";let acts="";
@@ -1182,7 +1216,7 @@ function renderJob(){if(!job||view!=="job")return;const name=jobPerson.first_nam
   const miss=missingGear(ht.id,myGear());
   $("#job-gear").innerHTML=miss.length?`<div class="warn">${IC.info}<span><b>${esc(t("gearMsgTitle"))}</b>${esc(t("gearMsgText",{gear:gearText(miss),tip:(S.tips||{})[ht.id]||""}))}</span></div>`:"";
   const rp=repCached(job.requester_id,renderJob);
-  $("#job-person").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(jobPerson)}</div><div class="t"><b>${esc(name)}</b><span>${repLine(jobPerson,rp)}</span>${job.note?`<span>${esc(job.note)}</span>`:""}${badgesHtml(rp,jobPerson)}</div></div>`;
+  $("#job-person").innerHTML=`<div class="helper-card"><div class="avatar md">${avatarHtml(jobPerson)}</div><div class="t"><b>${esc(name)}</b><span>${repLine(jobPerson,rp)}</span>${job.note?`<span>${esc(job.note)}</span>`:""}${badgesHtml(rp,jobPerson)}</div></div>${photoHtml(job.id,name,renderJob)}`;
   startMatch();renderContact();$("#job-donebox").innerHTML=doneBoxHtml(job,"helper",name);
   const steps=[["jtAcceptT","jtAcceptS"],["jtWayT","jtWayS"],["jtArriveT","jtArriveS"],["jtDoneT","jtDoneS"]];
   const cur=job.arrived_at?4:st>=3?3:2;
@@ -1875,6 +1909,8 @@ function wire(){
   $("#price").addEventListener("blur",()=>{if(priceVal<1){priceFree=true;priceVal=selType&&selType.price||20;}renderPrice();});
   $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
   $("#btn-send").onclick=sendRequest;
+$("#btn-photo").onclick=()=>$("#req-photo").click();$("#btn-photo-change").onclick=()=>$("#req-photo").click();
+$("#req-photo").onchange=pickReqPhoto;$("#btn-photo-rm").onclick=clearReqPhoto;
   $("#btn-hp-save").onclick=saveHelper;
   $("#notify-switch").onchange=e=>setNotify(e.target.checked);
   $("#avail-switch").onchange=e=>{

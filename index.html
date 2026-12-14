@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=s5.24c">
+<link rel="stylesheet" href="app.css?v=s5.25">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -105,6 +105,10 @@
       <div class="price-foot"><label class="toggle"><input type="checkbox" id="price-free"><span data-t="freeToggle"></span></label><span id="price-extra"></span></div>
     </div>
     <div class="field"><label for="car" data-t="yourCar"></label><input class="input" id="car" maxlength="60" autocomplete="off"></div>
+    <div class="field"><label data-t="photoLabel"></label>
+      <input type="file" id="req-photo" accept="image/*" class="sr" tabindex="-1" aria-hidden="true">
+      <button class="photo-add" id="btn-photo" type="button"><span class="ic" data-ic="camera"></span><span class="t"><b data-t="photoAdd"></b><span data-t="photoSub"></span></span></button>
+      <div class="photo-thumb hidden" id="photo-thumb"><img alt=""><span class="t"><b data-t="photoAdded"></b><button class="link" id="btn-photo-change" type="button" data-t="photoChange"></button></span><button class="rm" id="btn-photo-rm" type="button" aria-label="Remove photo" data-ic="x"></button></div></div>
     <div class="field"><label for="note" data-t="noteLabel"></label><textarea class="input" id="note" maxlength="240"></textarea></div>
     <button class="btn" id="btn-send"><span data-t="sendRequest"></span></button>
     <p class="note-pay"><span data-ic="info"></span><span data-t="payNotice"></span></p>
@@ -461,7 +465,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=s5.24c" defer></script>
-<script src="app.js?v=s5.24c" defer></script>
+<script src="strings.js?v=s5.25" defer></script>
+<script src="app.js?v=s5.25" defer></script>
 </body>
 </html>
