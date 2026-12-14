@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.10-p";
+const APP_VERSION="3.11-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -312,7 +312,7 @@ function ensureMap(){if(map||!window.maplibregl)return;
   map.on("style.load",()=>{mapReady=true;restyleMap();});
   setTimeout(()=>{if(!mapReady&&!fellBack){fellBack=true;useFallbackMap();}},9000);
   map.on("dragstart",()=>{if(isPhone()&&sheet.state==="full"&&["home","active","job"].includes(view))setSheet("peek",false);});
-  map.on("click",e=>{if(isPhone()&&sheet.state==="full"&&view!=="details"&&$("#panel").classList.contains("can-peek")){setSheet("peek",true);return;}if(view==="details"){pinPos=[e.lngLat.lng,e.lngLat.lat];pinMoved=true;locMine=false;$("#sum-loc").classList.remove("need");pinLabel=null;pinAddr=null;drawPin(false);renderLocText();}});}
+  map.on("click",e=>{if(isPhone()&&sheet.state==="full"&&view!=="details"&&$("#panel").classList.contains("can-peek")){setSheet("peek",true);return;}if(view==="details"){pinPos=[e.lngLat.lng,e.lngLat.lat];pinMoved=true;locMine=false;$("#sum-loc").classList.remove("need");pinLabel=null;pinAddr=null;drawPin(false);renderLocText();if(!inLaunchArea(pinPos))toast(t("locAreaOnly"),"err");}});}
 function useFallbackMap(){mapFallback=true;$("#map").classList.add("map-fallback");try{map.setStyle(rasterStyle());}catch(e){}}
 function setMapStyle(){if(!map||mapFallback)return;map.setStyle(OFM+(isLight()?"positron":"dark"));}
 function setPaint(id,prop,val){try{if(map.getLayer(id))map.setPaintProperty(id,prop,val);}catch(e){}}
@@ -364,7 +364,7 @@ function drawPin(center){if(!map)return;const pos=pinPos||(active&&validLL(activ
   const drag=view==="details";
   if(markers.pin&&markers.pin.isDraggable()!==drag){markers.pin.remove();markers.pin=null;}
   if(!markers.pin){markers.pin=marker("mk-pin",PIN_SVG,pos,{anchor:"bottom",draggable:drag});
-    if(drag)markers.pin.on("dragend",()=>{const ll=markers.pin.getLngLat();pinPos=[ll.lng,ll.lat];pinMoved=true;locMine=false;pinLabel=null;pinAddr=null;renderLocText();});}
+    if(drag)markers.pin.on("dragend",()=>{const ll=markers.pin.getLngLat();pinPos=[ll.lng,ll.lat];pinMoved=true;locMine=false;pinLabel=null;pinAddr=null;renderLocText();if(!inLaunchArea(pinPos))toast(t("locAreaOnly"),"err");});}
   else markers.pin.setLngLat(pos);
   if(center)flyTo(pos,16);}
 function clearPin(){if(markers.pin){markers.pin.remove();markers.pin=null;}}
@@ -609,7 +609,9 @@ function locShown(){if(pinLabel)return pinLabel;if(!pinPos)return "";
 function renderLocText(){const q=$("#loc-q"),el=$("#loc-txt");
   if(document.activeElement!==q){q.value=locShown();q.placeholder=locMine&&!pinPos?(geoDenied?t("noLocation"):t("locating")):t("locSearchPh");}
   $("#loc-mine").classList.toggle("hidden",!!q.value||document.activeElement===q&&!!q.value);
-  el.textContent=$("#sum-loc").classList.contains("need")&&!pinPos&&!locMine?t("locNeedChoose"):!pinPos&&!locMine?t("locChoose"):(locMine&&myAcc?`±${Math.round(myAcc)} m · `:"")+t("locHint");
+  const locPos=locMine&&myPos?myPos:pinPos,outside=!!locPos&&!inLaunchArea(locPos);
+  $("#sum-loc").classList.toggle("out",outside);
+  el.textContent=outside?t("locOutsideLong"):$("#sum-loc").classList.contains("need")&&!pinPos&&!locMine?t("locNeedChoose"):!pinPos&&!locMine?t("locChoose"):(locMine&&myAcc?`±${Math.round(myAcc)} m · `:"")+t("locHint");
   /* look up the street address for the pin (not for a place picked from the list) */
   if(pinPos&&!pinLabel&&(!revAt||distKm(revAt,pinPos)>0.03))reverseLookup([...pinPos]);}
 let pinAddr=null,revAt=null,revTimer=null;
@@ -628,21 +630,25 @@ function placeLabel(p){const pr=p.properties||{};
 async function searchPlaces(q){const seq=++locSeq;const box=$("#loc-res");
   box.innerHTML=mineHit()+`<div class="loc-msg">${esc(t("locSearching"))}</div>`;openLocMenu();
   const near=myPos||HALIFAX,a=LAUNCH_AREA;
-  const url=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${near[1]}&lon=${near[0]}&limit=7&lang=en`+
-    (lsGet("anywhere")==="1"?"":`&bbox=${a.minLng},${a.minLat},${a.maxLng},${a.maxLat}`);
+  /* search everywhere (biased to where you are), then say clearly which places are outside the service area */
+  const url=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${near[1]}&lon=${near[0]}&limit=8&lang=en`;
   try{const r=await withTimeout(fetch(url),8000);if(!r.ok)throw new Error("search");const j=await r.json();if(seq!==locSeq)return;
     const seen=new Set();
     locHits=(j.features||[]).filter(f=>{if(!f.geometry||!Array.isArray(f.geometry.coordinates))return false;
-      const l=placeLabel(f),k=(l.main+"|"+l.sub).toLowerCase();if(!l.main||seen.has(k))return false;seen.add(k);return true;}).slice(0,6);
-    box.innerHTML=mineHit()+(locHits.length?locHits.map((f,i)=>{const l=placeLabel(f);
-      return `<button class="loc-hit" type="button" role="option" data-i="${i}">${IC.pin}<span><b>${esc(l.main)}</b>${l.sub?`<span>${esc(l.sub)}</span>`:""}</span></button>`;}).join("")
+      const l=placeLabel(f),k=(l.main+"|"+l.sub).toLowerCase();if(!l.main||seen.has(k))return false;seen.add(k);return true;});
+    const inA=f=>inLaunchArea(f.geometry.coordinates);
+    locHits=[...locHits.filter(inA),...locHits.filter(f=>!inA(f))].slice(0,6);
+    const anyIn=locHits.some(inA);
+    box.innerHTML=mineHit()+(locHits.length&&!anyIn?`<div class="loc-msg loc-out-msg">${IC.info}<span>${esc(t("locAreaOnly"))}</span></div>`:"")
+      +(locHits.length?locHits.map((f,i)=>{const l=placeLabel(f),out=!inA(f);
+      return `<button class="loc-hit${out?" out":""}" type="button" role="option" data-i="${i}"${out?' aria-disabled="true"':""}>${IC.pin}<span><b>${esc(l.main)}</b>${l.sub?`<span>${esc(l.sub)}</span>`:""}${out?`<i class="loc-out-tag">${esc(t("locOutTag"))}</i>`:""}</span></button>`;}).join("")
       :`<div class="loc-msg">${esc(t("locNone"))}</div>`);}
   catch(e){if(seq===locSeq)box.innerHTML=mineHit()+`<div class="loc-msg">${esc(t("locFailed"))}</div>`;}}
 function mineHit(){return myPos||!geoDenied?`<button class="loc-hit mine" type="button" role="option" data-mine="1">${IC.locate||IC.pin}<span><b>${esc(t("useMyLocation"))}</b></span></button>`:"";}
 function openLocMenu(){$("#loc-res").classList.remove("hidden");$("#loc-q").setAttribute("aria-expanded","true");}
 function closeLocMenu(){locSeq++;$("#loc-res").classList.add("hidden");$("#loc-q").setAttribute("aria-expanded","false");}
 function pickPlace(i){const f=locHits[i];if(!f)return;const [lng,lat]=f.geometry.coordinates;
-  if(!inLaunchArea([lng,lat])){toast(t("locOutside"),"err");return;}
+  if(!inLaunchArea([lng,lat])){toast(t("locAreaOnly"),"err");return;}
   const l=placeLabel(f);pinPos=[lng,lat];pinMoved=true;locMine=false;$("#sum-loc").classList.remove("need");pinLabel=[l.main,l.sub].filter(Boolean).join(", ");
   closeLocMenu();$("#loc-q").blur();drawPin(true);renderLocText();}
 function useMyLocation(){closeLocMenu();$("#loc-q").blur();locMine=true;pinMoved=false;pinLabel=null;$("#sum-loc").classList.remove("need");
@@ -691,6 +697,8 @@ async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t
   if(!pos&&!locMine){const f=$("#sum-loc");f.classList.remove("need","shake");void f.offsetWidth;f.classList.add("need","shake");renderLocText();
     f.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(!pos||(!pinMoved&&Date.now()-myPosAt>120000)){toast(t("needFreshGps"),"err");startLocation();return;}
+  if(!inLaunchArea(pos)){const f=$("#sum-loc");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");renderLocText();
+    f.scrollIntoView({behavior:"smooth",block:"center"});toast(t("locOutside"),"err");return;}
   const noteRaw=$("#note").value.trim();
   if(selType.id==="other"&&!noteRaw){toast(t("otherNeedsNote"),"err");$("#note").focus();return;}
   const car=$("#car").value.trim().slice(0,60);lsSet("car:"+user.id,car);

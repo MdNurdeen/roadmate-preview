@@ -124,7 +124,7 @@ window.STRINGS={en:{
   sendRequest:"Send request",sending:"Sending…",
   payNotice:"You pay your Mate yourself, in person. RoadMate doesn't handle payments and isn't responsible for them.",
   payNoticeHelper:"{name} pays you in person. RoadMate doesn't handle payments and isn't responsible for them.",
-  payNoticeInc:"Paid in person by the driver. RoadMate doesn't handle payments and isn't responsible for them.",payThem:"The driver",jobDoneTitle:"Your job is done",jobDoneSub:"{name} marked it finished. Thanks for using RoadMate.",notDoneBy:"{name} says it's not done yet.",cantCancelDone:"This job was marked done, so it can't be cancelled. Tap Not yet if it isn't finished.",changeType:"Change",
+  payNoticeInc:"Paid in person by the driver. RoadMate doesn't handle payments and isn't responsible for them.",payThem:"The driver",locOutTag:"Outside our service area",locAreaOnly:"RoadMate isn't available there yet. We cover Halifax, Dartmouth, Bedford and nearby for now.",locOutsideLong:"This spot is outside our service area. RoadMate covers Halifax, Dartmouth, Bedford and nearby for now, so no Mate would get this request.",jobDoneTitle:"Your job is done",jobDoneSub:"{name} marked it finished. Thanks for using RoadMate.",notDoneBy:"{name} says it's not done yet.",cantCancelDone:"This job was marked done, so it can't be cancelled. Tap Not yet if it isn't finished.",changeType:"Change",
   needFreshGps:"Waiting for your location. Allow location if your phone asks.",
   sendFailed:"Your request couldn't be sent. Check your connection and try again.",
   requestSent:"Request sent. We're alerting Mates nearby.",
