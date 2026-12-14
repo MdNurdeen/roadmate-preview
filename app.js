@@ -70,6 +70,7 @@ const IC={
   back:`<svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg>`,
   chevR:`<svg viewBox="0 0 24 24" ${P}><path d="M9 5l7 7-7 7"/></svg>`,
   x:`<svg viewBox="0 0 24 24" ${P}><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  search:`<svg viewBox="0 0 24 24" ${P}><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>`,
   camera:`<svg viewBox="0 0 24 24" ${P}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>`,
   clock:`<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
   handshake:`<svg viewBox="0 0 24 24" ${P}><path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2l-3.9-3.9a2 2 0 0 0-2.8 0l-.9.9a1.4 1.4 0 0 1-2-2l2.8-2.8a3.6 3.6 0 0 1 4.6-.4l.4.3a3 3 0 0 0 1.8.6H21"/><path d="M21 14.5V6M3 6v8.5l5.5 5.5a1.4 1.4 0 0 0 2-2M3 7h6"/></svg>`,
@@ -287,7 +288,7 @@ function ensureMap(){if(map||!window.maplibregl)return;
   map.on("style.load",()=>{mapReady=true;restyleMap();});
   setTimeout(()=>{if(!mapReady&&!fellBack){fellBack=true;useFallbackMap();}},9000);
   map.on("dragstart",()=>{if(isPhone()&&sheet.state==="full"&&["home","active","job"].includes(view))setSheet("peek",false);});
-  map.on("click",e=>{if(view==="details"){pinPos=[e.lngLat.lng,e.lngLat.lat];pinMoved=true;drawPin(false);renderLocText();}});}
+  map.on("click",e=>{if(view==="details"){pinPos=[e.lngLat.lng,e.lngLat.lat];pinMoved=true;pinLabel=null;drawPin(false);renderLocText();}});}
 function useFallbackMap(){mapFallback=true;$("#map").classList.add("map-fallback");try{map.setStyle(rasterStyle());}catch(e){}}
 function setMapStyle(){if(!map||mapFallback)return;map.setStyle(OFM+(isLight()?"positron":"dark"));}
 function setPaint(id,prop,val){try{if(map.getLayer(id))map.setPaintProperty(id,prop,val);}catch(e){}}
@@ -337,7 +338,7 @@ function drawPin(center){if(!map)return;const pos=pinPos||(active&&validLL(activ
   const drag=view==="details";
   if(markers.pin&&markers.pin.isDraggable()!==drag){markers.pin.remove();markers.pin=null;}
   if(!markers.pin){markers.pin=marker("mk-pin",PIN_SVG,pos,{anchor:"bottom",draggable:drag});
-    if(drag)markers.pin.on("dragend",()=>{const ll=markers.pin.getLngLat();pinPos=[ll.lng,ll.lat];pinMoved=true;renderLocText();});}
+    if(drag)markers.pin.on("dragend",()=>{const ll=markers.pin.getLngLat();pinPos=[ll.lng,ll.lat];pinMoved=true;pinLabel=null;renderLocText();});}
   else markers.pin.setLngLat(pos);
   if(center)flyTo(pos,16);}
 function clearPin(){if(markers.pin){markers.pin.remove();markers.pin=null;}}
@@ -490,12 +491,39 @@ function renderTypes(){$("#types").innerHTML=HELP_TYPES.map(h=>`<button class="t
 let priceVal=20,priceFree=false;
 function renderDetails(){if(!selType){go("type");return;}
   $("#sum-type").innerHTML=`<span class="ic">${IC[selType.ic]}</span><span class="t"><b>${esc(selType.db)}</b><span>${esc(selType.price!=null?t("suggested",{p:"$"+selType.price})+(selType.extra?" "+t(selType.extra):""):t("otherNeedsNote"))}</span></span>`;
-  $("#car").placeholder=t("carPh");$("#note").placeholder=t("notePh");
+  $("#car").placeholder=t("carPh");$("#note").placeholder=t("notePh");$("#loc-q").placeholder=t("locSearchPh");
   if(!$("#car").value)$("#car").value=lsGet("car:"+user.id,"");
-  pinMoved=false;pinPos=myPos?[...myPos]:null;drawPin(true);renderLocText();renderPrice();}
+  pinMoved=false;pinLabel=null;$("#loc-q").value="";$("#loc-res").classList.add("hidden");pinPos=myPos?[...myPos]:null;drawPin(true);renderLocText();renderPrice();}
 function renderLocText(){const el=$("#loc-txt");
+  $("#loc-title").textContent=pinLabel?t("locPicked"):pinMoved?t("locPinned"):t("yourLocation");
+  $("#loc-mine").classList.toggle("hidden",!pinMoved||!myPos);
   if(!pinPos){el.textContent=geoDenied?t("noLocation"):t("locating");return;}
-  el.textContent=pinMoved?t("dragPin"):(myAcc?`±${Math.round(myAcc)} m · `:"")+t("dragPin");}
+  el.textContent=pinLabel?pinLabel:pinMoved?t("dragPin"):(myAcc?`±${Math.round(myAcc)} m · `:"")+t("dragPin");}
+/* ---------- search a different place ---------- */
+let pinLabel=null,locTimer=null,locSeq=0,locHits=[];
+function placeLabel(p){const pr=p.properties||{};
+  const street=[pr.housenumber,pr.street].filter(Boolean).join(" ");
+  const main=pr.name&&pr.name!==pr.street?pr.name:(street||pr.name||"");
+  const rest=[pr.name&&pr.name!==pr.street&&street?street:"",pr.district||pr.locality||"",pr.city||pr.county||""].filter(Boolean);
+  return {main:main||rest.shift()||"",sub:[...new Set(rest)].filter(x=>x!==main).join(", ")};}
+async function searchPlaces(q){const seq=++locSeq;const box=$("#loc-res");
+  box.innerHTML=`<div class="loc-msg">${esc(t("locSearching"))}</div>`;box.classList.remove("hidden");
+  const near=myPos||HALIFAX,a=LAUNCH_AREA;
+  const url=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${near[1]}&lon=${near[0]}&limit=7&lang=en`+
+    (lsGet("anywhere")==="1"?"":`&bbox=${a.minLng},${a.minLat},${a.maxLng},${a.maxLat}`);
+  try{const r=await withTimeout(fetch(url),8000);if(!r.ok)throw new Error("search");const j=await r.json();if(seq!==locSeq)return;
+    const seen=new Set();
+    locHits=(j.features||[]).filter(f=>{if(!f.geometry||!Array.isArray(f.geometry.coordinates))return false;
+      const l=placeLabel(f),k=(l.main+"|"+l.sub).toLowerCase();if(!l.main||seen.has(k))return false;seen.add(k);return true;}).slice(0,6);
+    box.innerHTML=locHits.length?locHits.map((f,i)=>{const l=placeLabel(f);
+      return `<button class="loc-hit" type="button" role="option" data-i="${i}">${IC.pin}<span><b>${esc(l.main)}</b>${l.sub?`<span>${esc(l.sub)}</span>`:""}</span></button>`;}).join("")
+      :`<div class="loc-msg">${esc(t("locNone"))}</div>`;}
+  catch(e){if(seq===locSeq)box.innerHTML=`<div class="loc-msg">${esc(t("locFailed"))}</div>`;}}
+function pickPlace(i){const f=locHits[i];if(!f)return;const [lng,lat]=f.geometry.coordinates;
+  if(!inLaunchArea([lng,lat])){toast(t("locOutside"),"err");return;}
+  const l=placeLabel(f);pinPos=[lng,lat];pinMoved=true;pinLabel=[l.main,l.sub].filter(Boolean).join(", ");
+  $("#loc-q").value="";$("#loc-res").classList.add("hidden");$("#loc-q").blur();drawPin(true);renderLocText();}
+function useMyLocation(){if(!myPos)return;pinPos=[...myPos];pinMoved=false;pinLabel=null;drawPin(true);renderLocText();}
 function renderPrice(){$("#amount-wrap").classList.toggle("hidden",priceFree);$("#amount-free").classList.toggle("hidden",!priceFree);
   $("#price-free").checked=priceFree;$("#price").value=String(priceVal);
   $("#price-minus").disabled=priceFree||priceVal<=5;$("#price-plus").disabled=priceFree||priceVal>=500;
@@ -1910,6 +1938,12 @@ function wire(){
   $("#price").addEventListener("blur",()=>{if(priceVal<1){priceFree=true;priceVal=selType&&selType.price||20;}renderPrice();});
   $("#price-free").onchange=e=>{priceFree=e.target.checked;renderPrice();};
   $("#btn-send").onclick=sendRequest;
+$("#loc-q").addEventListener("input",()=>{clearTimeout(locTimer);const q=$("#loc-q").value.trim();
+  if(q.length<3){locSeq++;$("#loc-res").classList.add("hidden");return;}locTimer=setTimeout(()=>searchPlaces(q),450);});
+$("#loc-q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(locHits.length&&!$("#loc-res").classList.contains("hidden"))pickPlace(0);}
+  else if(e.key==="Escape")$("#loc-res").classList.add("hidden");});
+$("#loc-res").addEventListener("click",e=>{const b=e.target.closest(".loc-hit");if(b)pickPlace(+b.dataset.i);});
+$("#loc-mine").onclick=useMyLocation;
 $("#btn-photo").onclick=()=>$("#req-photo").click();$("#btn-photo-change").onclick=()=>$("#req-photo").click();
 $("#req-photo").onchange=pickReqPhoto;$("#btn-photo-rm").onclick=clearReqPhoto;
   $("#btn-hp-save").onclick=saveHelper;

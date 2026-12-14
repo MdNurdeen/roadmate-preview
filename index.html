@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=s5.26">
+<link rel="stylesheet" href="app.css?v=s5.27">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -93,7 +93,9 @@
       <div class="t"><span class="eyebrow" data-t="step2"></span><h2 data-t="checkAndSend"></h2></div>
     </div>
     <div class="summary" id="sum-type"></div>
-    <div class="summary" id="sum-loc"><span class="ic" data-ic="pin"></span><span class="t"><b data-t="yourLocation"></b><span id="loc-txt"></span></span></div>
+    <div class="summary" id="sum-loc"><span class="ic" data-ic="pin"></span><span class="t"><b id="loc-title" data-t="yourLocation"></b><span id="loc-txt"></span></span><button class="link hidden" id="loc-mine" type="button" data-t="useMyLocation"></button></div>
+    <div class="loc-search"><span class="ic" data-ic="search"></span><input class="input" id="loc-q" type="search" autocomplete="off" enterkeyhint="search" aria-autocomplete="list" aria-controls="loc-res">
+      <div class="loc-res hidden" id="loc-res" role="listbox"></div></div>
     <div class="price">
       <div class="price-foot"><span class="eyebrow" data-t="yourOffer"></span><span id="price-hint"></span></div>
       <div class="price-row">
@@ -465,7 +467,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=s5.26" defer></script>
-<script src="app.js?v=s5.26" defer></script>
+<script src="strings.js?v=s5.27" defer></script>
+<script src="app.js?v=s5.27" defer></script>
 </body>
 </html>
