@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="2.0-s5.52";
+const APP_VERSION="3.0-d2";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -44,7 +44,10 @@ function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function withTimeout(p,ms){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))]);}
 function ago(ts){const s=Math.max(0,Math.round((Date.now()-new Date(ts).getTime())/1000));
   if(s<10)return t("justNow");if(s<60)return t("secsAgo",{n:s});
-  const m=Math.round(s/60);return m===1?t("minAgo"):t("minsAgo",{n:m});}
+  const m=Math.round(s/60);if(m<60)return m===1?t("minAgo"):t("minsAgo",{n:m});
+  const h=Math.round(m/60);if(h<24)return h===1?t("hourAgo"):t("hoursAgo",{n:h});
+  const d=Math.round(h/24);if(d<14)return d===1?t("dayAgo"):t("daysAgo",{n:d});
+  return new Date(ts).toLocaleDateString([],{month:"short",day:"numeric"});}
 function distKm(a,b){const R=6371,r=x=>x*Math.PI/180;
   const dLat=r(b[1]-a[1]),dLng=r(b[0]-a[0]);
   const h=Math.sin(dLat/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(dLng/2)**2;
@@ -368,7 +371,7 @@ function drawAreas(rows){areaMarkers.forEach(m=>m.remove());areaMarkers=[];if(!m
 function drawHelper(){if(!map)return;
   if(!helperPos||!active||active.status!=="accepted"){if(markers.helper){markers.helper.remove();markers.helper=null;}return;}
   if(markers.helper)markers.helper.setLngLat(helperPos);else markers.helper=marker("mk-car",IC.car,helperPos);}
-function drawRoute(){drawRouteFor(job&&jobRoute?jobRoute.coords:(active&&active.status==="accepted"&&routeInfo?routeInfo.coords:null));}
+function drawRoute(){drawRouteFor(job&&jobRoute?jobRoute.coords:(active&&active.status==="accepted"&&routeInfo?routeInfo.coords:(view==="offer"&&offerRoute&&selReq&&offerRoute.id===selReq.id?offerRoute.coords:null)));}
 function drawRouteFor(coords){if(!map||!mapReady)return;const id="rm-route";
   try{
     if(!coords){if(map.getLayer(id))map.removeLayer(id);if(map.getLayer(id+"-glow"))map.removeLayer(id+"-glow");if(map.getSource(id))map.removeSource(id);return;}
@@ -409,7 +412,7 @@ function go(v){if(v==="history"){openHistory();return;}const from=view;document.
   if(v==="active")renderActive();
   if(v==="job")renderJob();
   if(v==="offer")renderOffer();
-  if(v!=="offer"){clearInterval(counterPoll);if(openSheet!=="sh-incoming")clearLink();}
+  if(v!=="offer"){clearInterval(counterPoll);if(openSheet!=="sh-incoming")clearLink();if(offerRoute){offerRoute=null;drawRoute();}}
   if(v!==from)sheet.state=(v==="job"||(v==="active"&&active&&active.status==="accepted"))?"peek":"full";
   updateLocateFab();}
 function updateLocateFab(){requestAnimationFrame(applySheet);}
@@ -423,6 +426,7 @@ function peekEl(){
     const c=[hm?"#avail-card":"#btn-gethelp","#waitlist","#availability",".hello"].map(s=>$(s)).find(e=>e&&!e.classList.contains("hidden")&&e.offsetParent);return c;}
   if(view==="active"){const c=$("#act-contact");return c&&!c.classList.contains("hidden")?c:$("#act-hero");}
   if(view==="job"){const c=$("#job-contact");return c&&c.innerHTML?c:$("#job-hero");}
+  if(view==="offer"){const a=$("#of-actions");return a&&a.innerHTML?a:$("#of-body");}
   const v=$("#v-"+view);return v&&(v.querySelector(".view-head")||v.firstElementChild);}
 function sheetMetrics(){const p=$("#panel");const H=p.offsetHeight;const el=peekEl();
   const pad=parseFloat(getComputedStyle(p).paddingBottom)||16;
@@ -919,7 +923,12 @@ async function openMyProfile(){showSheet("sh-myprofile");const p=profile||{};
       :`<small>${esc(t("noRatingYet"))}</small>`;
     $("#prof-badges").innerHTML=rep?badgesHtml(rep,p):"";};
   paint(null);try{const rep=await reputation(user.id);paint(rep);}catch(e){}
-  $("#prof-week-sec").classList.toggle("hidden",!isHelper());weekAt=0;renderWeek();loadWeek();}
+  $("#prof-week-sec").classList.toggle("hidden",!isHelper());weekAt=0;renderWeek();loadWeek();loadProfNotes();}
+async function loadProfNotes(){const sec=$("#prof-notes-sec"),box=$("#prof-notes");
+  try{const {data}=await sb.from("rating_details").select("stars,note,created_at").eq("ratee_id",user.id).not("note","is",null).order("created_at",{ascending:false}).limit(20);
+    const notes=(data||[]).filter(n=>n.note);sec.classList.toggle("hidden",!notes.length);
+    box.innerHTML=notes.map(n=>`<div class="note-row"><span class="note-stars">${"★".repeat(Math.max(0,Math.min(5,n.stars||0)))}</span><p>${esc(n.note)}</p><small>${esc(ago(n.created_at))}</small></div>`).join("");}
+  catch(e){sec.classList.add("hidden");}}
 /* back returns to the page you came from; a page opened from the map goes back to the map */
 function goBackTo(id){let from=pageFrom[openSheet];if(from&&(from===openSheet||pageFrom[from]===openSheet))from=null;if(from===null){hideSheet();return;}if(from)id=from;
   goingBack=true;try{goTo(id);}finally{goingBack=false;}}
@@ -1198,7 +1207,7 @@ async function setNotify(on){const sw=$("#notify-switch");sw.disabled=true;
     else{if(!helperState.on)await stopNotifyShift();}}
   finally{sw.disabled=false;renderAvail();}}
 function renderAvail(){const card=$("#avail-card");const on=helperState.on;
-  const nOn=notifyOn();$("#notify-row").classList.toggle("hidden",on);$("#notify-switch").checked=nOn;
+  const nOn=notifyOn();$("#notify-row").classList.toggle("hidden",!isHelper());$("#notify-switch").checked=nOn;
   $("#notify-sub").textContent=nOn?t("notifyOnSub"):t("notifyOffSub");
   card.classList.toggle("hidden",!isHelper()||!!active||!!job);card.classList.toggle("on",on);
   $("#avail-switch").checked=on;
@@ -1424,8 +1433,9 @@ function updateBadge(){try{const n=(helperState.on&&!active&&!job)?openReqs.leng
   else if(navigator.setAppBadge)navigator.setAppBadge(0).catch(()=>{});}catch(e){}}
 updateBadge();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updateBadge();});
 function renderReqs(){const show=isHelper()&&!active&&!job;updateBadge();
-  $("#reqs").classList.add("hidden");
-  $("#btn-offers").classList.toggle("hidden",!show);$("#btn-offers").classList.toggle("quiet",!helperState.on);
+  const onHome=show&&!!helperState.on;
+  $("#reqs").classList.toggle("hidden",!onHome);
+  $("#btn-offers").classList.toggle("hidden",!show||onHome);$("#btn-offers").classList.toggle("quiet",!helperState.on);
   $("#offers-quiet").classList.toggle("hidden",!!helperState.on);$("#offers-quiet-t").textContent=t("offersQuiet");$("#topbar").classList.toggle("offers-on",show);
   $("#offers-count").textContent=openReqs.length?String(openReqs.length):"";$("#offers-count").classList.toggle("hidden",!openReqs.length);
   if(!show){if(openSheet==="sh-offers")hideSheet();return;}
@@ -1435,7 +1445,9 @@ function renderReqs(){const show=isHelper()&&!active&&!job;updateBadge();
       <span>${esc(t("reqKm",{km:r._km.toFixed(1)}))} · ${esc(ago(r.reopened_at||r.created_at))}${r.note?" · "+esc(r.note):""}</span></span>
       <span class="p">${esc(money(r.offer_amount))}</span></button>`).join("")
     :`<p class="small muted" style="padding:6px 2px">${esc(t("noRequests"))}</p>`;
-  $$("#req-list .req").forEach(b=>b.onclick=()=>{hideSheet();openOffer(b.dataset.id);});
+  $("#home-req-list").innerHTML=$("#req-list").innerHTML;
+  $("#reqs-count").textContent=openReqs.length?t("reqsCount",{n:openReqs.length}):"";
+  $$("#req-list .req,#home-req-list .req").forEach(b=>b.onclick=()=>{hideSheet();openOffer(b.dataset.id);});
   updateLocateFab();}
 function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!map||job||active||!helperState.on)return;
   /* the server only shares a rounded spot, so requests near each other often land on the same point:
@@ -1447,37 +1459,63 @@ function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!ma
     m.getElement().onclick=()=>{if(g.length>1){renderReqs();showSheet("sh-offers");}else openOffer(r.id);};reqMarkers.push(m);});}
 
 /* ---------- one request, seen by the helper ---------- */
+let offerRoute=null;
+function offerDest(r){return [Number(r.approx_lng),Number(r.approx_lat)];}
+/* the driving route from you to the person's area, drawn like a job route */
+async function fetchOfferRoute(){const r=selReq;if(!r||!myPos)return;const d=offerDest(r);
+  try{const res=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${myPos[0]},${myPos[1]};${d[0]},${d[1]}?overview=full&geometries=geojson`),8000);
+    const j=await res.json();const rt=j&&j.routes&&j.routes[0];
+    if(!rt||selReq!==r||view!=="offer")return;
+    offerRoute={id:r.id,km:rt.distance/1000,min:Math.max(1,Math.round(rt.duration/60)),coords:rt.geometry.coordinates};
+    clearLink(true);drawRoute();renderOffer();fitOffer();}
+  catch(e){}}
+/* show the whole route above the tucked-down card */
+function fitOffer(){const r=selReq;if(!map||!r||view!=="offer")return;const pts=[offerDest(r)];if(myPos)pts.push(myPos);
+  if(offerRoute&&offerRoute.id===r.id)offerRoute.coords.forEach(c=>pts.push(c));
+  if(pts.length<2){flyTo(pts[0],14);return;}
+  const b=new maplibregl.LngLatBounds(pts[0],pts[0]);pts.forEach(p=>b.extend(p));
+  const pad=window.innerWidth>=760?{left:470,top:110,right:70,bottom:70}:{top:110,bottom:Math.min(sheetPad()+24,window.innerHeight-220),left:48,right:48};
+  try{map.fitBounds(b,{padding:pad,maxZoom:15.5,duration:700});}catch(e){}}
 async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;
-  go("offer");renderOffer();drawLink([Number(selReq.approx_lng),Number(selReq.approx_lat)],true);
+  if(offerRoute&&offerRoute.id!==id)offerRoute=null;
+  go("offer");renderOffer();drawLink(offerDest(selReq),false);
+  if(isPhone()&&$("#panel").classList.contains("can-peek"))setSheet("peek");
+  setTimeout(fitOffer,60);fetchOfferRoute();
   try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",selReq.requester_id).maybeSingle();
     selReq._person=data||{first_name:"Someone"};}catch(e){selReq._person={first_name:"Someone"};}
   try{const {data,error}=await sb.from("counter_offers").select("*").eq("request_id",id).eq("helper_id",user.id).maybeSingle();
     if(error&&isMissingColumn(error))sqlV2=false;else if(!error)sqlV2=true;
     counterRow=data||null;if(counterRow&&counterRow.status==="accepted")selReq.offer_amount=counterRow.amount;
     if(counterRow&&["pending","declined","accepted"].includes(counterRow.status))startCounterPoll();}catch(e){}
-  renderOffer();if(view==="offer"&&selReq)setTimeout(()=>{if(view==="offer"&&linkTo)drawLink(linkTo,true);},350);}
+  renderOffer();if(view==="offer"&&selReq)setTimeout(()=>{if(view!=="offer")return;if(isPhone()&&$("#panel").classList.contains("can-peek"))setSheet("peek");fitOffer();},350);}
 function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
   $("#of-eyebrow").textContent=t("ofEyebrow2");
   $("#of-title").textContent=t("ofTitle2",{name:(r._person&&r._person.first_name)||"…"});
   const rp=repCached(r.requester_id,renderOffer);
   /* everything about the request in one card: who, what, price, where, gear, note */
   const free=Number(r.offer_amount)<=0;
-  let body=`<div class="offer-one">
-    <div class="oo-top"><span class="ic">${IC[r._type.ic]}</span><div class="t"><b>${esc(r.help_type)}</b><span>${IC.pin}${esc(t("incKmAway",{km:r._km.toFixed(1)}))} · ${esc(ago(r.reopened_at||r.created_at))}</span></div>
-      <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
-    <div class="oo-person"><div class="avatar sm">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}</b><span>${repLine(p,rp)}</span></div>${badgesHtml(rp,p)}</div>
-    ${r._miss.length?`<div class="oo-line g">${IC.info}<span>${esc(t("gearWarnShort",{gear:gearText(r._miss)}))}</span></div>`:""}
+  const rt=offerRoute&&offerRoute.id===r.id?offerRoute:null;
+  const trip=rt?t("ofDrive",{min:rt.min,km:rt.km.toFixed(1)}):t("incKmAway",{km:r._km.toFixed(1)});
+  let body=`<div class="of-card">
+    <span class="ic">${IC[r._type.ic]}</span>
+    <div class="t"><b>${esc(r.help_type)}</b><span class="of-who"><span class="avatar xs">${avatarHtml(p)}</span>${esc(p.first_name||"")}${vb(p)}${(()=>{const st=rp?rp.stars:(Number(p.rating)>0&&Number(p.helps_given)>=3?Number(p.rating):null);return st?`<i class="of-stars">${IC.star}${esc(Number(st).toFixed(1))}</i>`:"";})()}</span>
+      <span class="of-trip">${IC.car}<span>${esc(trip)}</span><span class="dim"> · ${esc(ago(r.reopened_at||r.created_at))}</span></span></div>
+    <div class="p${free?" free":""}">${esc(free?t("freeBadge"):money(r.offer_amount))}</div></div>
+    ${r._miss.length?`<div class="of-gear">${IC.info}<span>${esc(t("gearWarnShort",{gear:gearText(r._miss)}))}</span></div>`:""}`;
+  $("#of-body").innerHTML=body;
+  /* below the buttons: the note, photo, the person's record and the privacy line */
+  $("#of-more").innerHTML=`<div class="offer-one">
     ${r.note?`<div class="oo-line n">${IC.chat}<span>${esc(r.note)}</span></div>`:""}
+    <div class="oo-person"><div class="avatar sm">${avatarHtml(p)}</div><div class="t"><b>${esc(p.first_name||"")}${vb(p)}</b><span>${repLine(p,rp)}</span></div>${badgesHtml(rp,p)}</div>
     ${photoHtml(r.id,p.first_name,renderOffer)}
     <div class="oo-line a">${IC.lock}<span>${esc(t("areaOnly"))}</span></div></div>`;
-  $("#of-body").innerHTML=body;
   const name=p.first_name||"";let acts="";
   if(counterRow&&counterRow.status==="accepted")acts=`<div class="agreed-card">${IC.check||""}<div><b>${esc(t("priceAgreedTitle",{name,p:money(counterRow.amount)}))}</b><span>${esc(t("priceAgreedSub"))}</span></div></div>
     <div class="stack-s"><button class="btn" id="of-accept">${esc(t("takeJobFor",{p:money(counterRow.amount)}))}</button><button class="btn ghost" id="of-pass">${esc(t("passJob"))}</button></div>`;
   else if(counterRow&&counterRow.status==="pending")acts=`<div class="counter-card"><span>${esc(t("counterWaiting",{name,p:money(counterRow.amount)}))}</span><button class="btn ghost slim" id="of-withdraw">${esc(t("withdraw"))}</button></div>`;
   else{
     if(counterRow&&counterRow.status==="declined")acts+=`<div class="warn red" style="margin-bottom:10px">${IC.info}<span>${esc(t("counterDeclined",{name,p:money(r.offer_amount)}))}</span></div>`;
-    acts+=`<div class="stack-s"><button class="btn" id="of-accept">${esc(Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree"))}</button>`;
+    acts+=`<div class="of-btns"><button class="btn" id="of-accept">${esc(Number(r.offer_amount)>0?t("acceptFor",{p:money(r.offer_amount)}):t("acceptFree"))}</button>`;
     if(!counterRow&&sqlV2!==false)acts+=`<button class="btn ghost" id="of-counter">${esc(t("counterBtn"))}</button>`;
     if(counterRow&&counterRow.status==="declined")acts+=`<button class="btn ghost" id="of-withdraw">${esc(t("withdrawDeclined",{p:money(counterRow.amount)}))}</button>`;
     acts+=`</div>`;}
@@ -1583,10 +1621,10 @@ function renderJob(){if(!job||view!=="job")return;if(user&&lsGet("lastJob:"+user
   $("#job-timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<cur?"done":n===cur?"now":"";
     const chip=n===3&&!job.arrived_at?`<button class="tl-chip" id="job-arrived" type="button">${IC.pin}<span>${esc(t("imHere"))}</span></button>`:"";
     return `<li class="${cls}"><span class="b">${n<cur?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=cur+1?`<span>${esc(t(s[1],{name}))}</span>`:""}</span>${chip}</li>`;}).join("");
-  let acts;
-  if(job.arrived_at&&!job.done_by_helper_at&&!job.done_by_requester_at)
-    acts=`<button class="btn done-big" id="job-done">${IC.check}<span>${esc(t("markDone"))}</span></button>
-      <div class="row2"><button class="btn ghost" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navShort"))}</button><button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
+  let acts;const canDoneJ=job.arrived_at&&!job.done_by_helper_at&&!job.done_by_requester_at;
+  $("#job-donebtn").innerHTML=canDoneJ?`<button class="btn done-big" id="job-done">${IC.check}<span>${esc(t("markDone"))}</span></button>`:"";
+  if(canDoneJ)
+    acts=`<div class="row2"><button class="btn ghost" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navShort"))}</button><button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button></div>`;
   else{acts=`<button class="btn" id="job-nav"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("navigate"))}</button>`;
     acts+=`<button class="btn ghost" id="job-cancel">${esc(t("cancel"))}</button>`;}
   $("#job-actions").innerHTML=acts;
@@ -2299,7 +2337,7 @@ $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}
   $("#chat-form").addEventListener("submit",async e=>{e.preventDefault();const i=$("#chat-input"),v=i.value;if(!v.trim())return;
     i.value="";if(!(await sendChat(v)))i.value=v;});
   $("#chat-call").onclick=()=>{hideSheet();startCall();};
-  $("#mi-me").onclick=openMe;$("#mi-trusted").onclick=openTrusted;$("#mi-blocks").onclick=openBlocks;
+  $("#mi-trusted").onclick=openTrusted;$("#mi-blocks").onclick=openBlocks;
   $("#btn-tc-save").onclick=saveTrusted;$("#btn-tc-clear").onclick=clearTrusted;
   $("#btn-rp-send").onclick=sendReport;
   $("#btn-rt-send").onclick=sendRating;$("#btn-rt-skip").onclick=skipRating;$("#rt-close").onclick=skipRating;

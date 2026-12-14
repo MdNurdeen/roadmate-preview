@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=s5.52">
+<link rel="stylesheet" href="app.css?v=3.0-d2">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -56,13 +56,9 @@
         <span class="storm-ic hidden" id="avail-storm-ic" data-ic="snow"></span><div class="t"><b id="avail-title" data-t="availTitle"></b><span id="avail-sub"></span></div>
         <label class="toggle big"><input type="checkbox" id="avail-switch" aria-label="Available to help"></label>
       </div>
-      <div class="avail-row notify-row hidden" id="notify-row">
-        <div class="t"><b data-t="notifyTitle"></b><span id="notify-sub"></span></div>
-        <label class="toggle"><input type="checkbox" id="notify-switch" aria-label="Request alerts"></label>
-      </div>
       <div class="chips dur hidden" id="avail-dur"></div>
     </div>
-    <div class="reqs hidden" id="reqs"><div class="reqs-head"><span class="eyebrow" data-t="nearbyRequests"></span><span class="tiny faint" id="reqs-count"></span></div></div>
+    <div class="reqs hidden" id="reqs"><div class="reqs-head"><span class="eyebrow" data-t="nearbyRequests"></span><span class="tiny faint" id="reqs-count"></span></div><div class="reqs-list" id="home-req-list"></div></div>
     <div class="waitlist hidden" id="waitlist">
       <p id="waitlist-txt"></p>
       <button class="btn slim" id="btn-waitlist"></button>
@@ -121,11 +117,10 @@
   <!-- active request -->
   <section class="view hidden" id="v-active">
     <div class="state-hero" id="act-hero"></div>
-    <div class="contact-bar hidden" id="act-contact"></div>
-    <div id="act-helper"></div>
-    <div id="act-donebtn"></div>
-    <div id="act-done"></div>
     <ol class="timeline" id="timeline"></ol>
+    <div class="job-dock" id="act-dock"><div class="contact-bar hidden" id="act-contact"></div><div id="act-donebtn"></div></div>
+    <div id="act-helper"></div>
+    <div id="act-done"></div>
     <div id="act-actions" class="row2"></div>
     <div id="act-info"></div>
   </section>
@@ -157,16 +152,17 @@
     </div>
     <div id="of-body"></div>
     <div id="of-actions"></div>
+    <div id="of-more"></div>
   </section>
 
   <!-- a job, for the helper -->
   <section class="view hidden" id="v-job">
     <div class="state-hero" id="job-hero"></div>
-    <div class="contact-bar four" id="job-contact"></div>
+    <ol class="timeline" id="job-timeline"></ol>
+    <div class="job-dock" id="job-dock"><div class="contact-bar four" id="job-contact"></div><div id="job-donebtn"></div></div>
     <div id="job-gear"></div>
     <div id="job-person"></div>
     <div id="job-donebox"></div>
-    <ol class="timeline" id="job-timeline"></ol>
     <div id="job-actions" class="stack-s"></div>
     <div id="job-info"></div>
   </section>
@@ -251,10 +247,10 @@
     <div class="prof-rating" id="prof-rating"></div>
     <div class="prof-badges" id="prof-badges"></div>
   </div>
+  <section class="pg-sec hidden" id="prof-notes-sec"><div class="pg-sec-h"><h3 data-t="notesForYou"></h3></div><div class="menu-list notes-list" id="prof-notes"></div></section>
   <section class="pg-sec hidden" id="prof-week-sec"><div class="pg-sec-h"><h3 data-t="weekTitle"></h3></div><div class="week-card" id="week-card"></div></section>
   <div class="menu-list">
     <button class="menu-item" id="mi-profile"><span data-ic="user"></span><span class="t" data-t="editName"></span><span class="v" id="mi-name"></span><span class="go" data-ic="back"></span></button>
-    <button class="menu-item" id="mi-me"><span data-ic="star"></span><span class="t" data-t="ratingsBadges"></span><span class="v" id="mi-me-v"></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mi-history"><span data-ic="clock"></span><span class="t" data-t="historyTitle"></span><span class="v" id="mi-history-v"></span><span class="go" data-ic="back"></span></button>
     <button class="menu-item" id="mi-helper"><span data-ic="handshake"></span><span class="t" data-t="helperTitle"></span><span class="go" data-ic="back"></span></button>
   </div>
@@ -277,6 +273,10 @@
   <h1 class="pg-title" data-t="mmSettings"></h1>
   <div class="menu-sec"><span class="menu-h" data-t="theme"></span>
   <div class="seg theme-seg" id="theme-seg" aria-label="Theme"><button data-theme="dark" data-t="themeDark"></button><button data-theme="light" data-t="themeLight"></button><button data-theme="system" data-t="themeSystem"></button></div></div>
+  <div class="menu-sec hidden" id="notify-row"><span class="menu-h" data-t="notifyTitle"></span>
+  <div class="menu-list">
+    <label class="menu-item"><span data-ic="handshake"></span><span class="t"><b data-t="notifySettingT"></b><small id="notify-sub"></small></span><span class="toggle"><input type="checkbox" id="notify-switch" aria-label="Request alerts"></span></label>
+  </div></div>
   <div class="menu-list">
     <label class="menu-item"><span data-ic="bell"></span><span class="t" data-t="sounds"></span><span class="toggle"><input type="checkbox" id="sounds"></span></label>
     <button class="menu-item" id="mi-install"><span data-ic="download"></span><span class="t" data-t="installApp"></span></button>
@@ -556,7 +556,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=s5.52" defer></script>
-<script src="app.js?v=s5.52" defer></script>
+<script src="strings.js?v=3.0-d2" defer></script>
+<script src="app.js?v=3.0-d2" defer></script>
 </body>
 </html>
