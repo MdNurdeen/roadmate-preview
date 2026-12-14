@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.07-p";
+const APP_VERSION="3.08-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -2159,10 +2159,11 @@ async function sendRating(){if(!rateFor||!rateStars)return;const good=rateStars>
   const picked=$$("#rt-chips .chip.on").map(b=>b.dataset.c);
   if(!good&&!picked.length){toast(t("rateNeedReason"),"err");return;}
   const btn=$("#btn-rt-send");btn.disabled=true;const id=rateFor.id;
-  const back=rateFor.fromHistory,low=rateStars<=3,doBlock=low&&$("#rt-block").checked,doReport=low&&$("#rt-report").checked,who=rateFor.other,whoName=rateFor.person.first_name||"";
+  const back=rateFor.fromHistory,low=rateStars<=3,doBlock=low&&$("#rt-block").checked,doReport=low&&$("#rt-report").checked,who=rateFor.other,whoName=rateFor.person.first_name||"",about=rateFor.role==="requester"?"helper":"requester",why=picked[0]||null;
   const after=async()=>{if(doBlock){const {error}=await sb.rpc("block_driver",{p_blocked:who}).then(x=>x,e=>({error:e}));
       if(!error)toast(t("blocked",{name:whoName}));}
-    if(doReport){openReport(who,whoName,id);return true;}return false;};
+    if(doReport){openReport(who,whoName,id,about);
+      if(why){const c=$$("#rp-reasons .chip").find(x=>x.dataset.r===why);if(c){rpReason=why;c.classList.add("on");}}return true;}return false;};
   if(rateFor.edit){try{const {error}=await sb.rpc("change_rating",{p_request:id,p_stars:rateStars,p_compliments:good?picked:[],p_reason:good?null:picked[0],p_note:$("#rt-note").value.trim()||null});
       if(error){toast(isMissingFn(error)?t("rateChangeOff"):(error.message||t("tryAgain")),"err");return;}
       rateFor=null;hideSheet();if(!(await after())&&back)openHistDetail(id);}
