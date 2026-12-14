@@ -87,6 +87,7 @@ p{margin:0}
 .link{color:var(--amber-text);font-weight:600;font-size:14px}
 .stack-s{display:flex;flex-direction:column;gap:10px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2.one{grid-template-columns:1fr}
 
 /* ---------- 4. components ---------- */
 /* brand mark */
