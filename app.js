@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.08-p";
+const APP_VERSION="3.09-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -802,7 +802,7 @@ function renderActive(){if(!active||view!=="active")return;if(user&&lsGet("lastJ
   $("#timeline").innerHTML=steps.map((s,i)=>{const n=i+1,cls=n<st?"done":n===st?"now":"";
     return `<li class="${cls}"><span class="b">${n<st?IC.check:""}</span><span class="l"><b>${esc(t(s[0]))}</b>${n<=st+1?`<span>${esc(t(s[1],{name:name||"A helper"}))}</span>`:""}</span></li>`;}).join("");
   /* actions */
-  const canDone=st>=2&&!active.done_by_requester_at&&!active.done_by_helper_at;   /* if they already said done, the question box below has the button */
+  const canDone=false;   /* only the Mate marks the job done; the driver is told when it is */   /* if they already said done, the question box below has the button */
   const doneMarked=!!(active.done_by_requester_at||active.done_by_helper_at);
   const acts=[doneMarked?"":`<button class="btn ghost" id="act-cancel">${esc(t("cancel"))}</button>`,`<button class="btn ghost" id="act-map"><span style="width:20px;height:20px">${IC.map}</span>${esc(t("showMap"))}</button>`];
   $("#act-actions").innerHTML=acts.join("");$("#act-actions").classList.toggle("one",doneMarked);
@@ -847,7 +847,9 @@ async function markDone(skipAsk){if(!active)return;
     if(row.status==="resolved")finishActive();else{active={...active,...row};renderActive();}}
   catch(e){toast(t("tryAgain"),"err");}}
 function finishActive(byOther){if(!active)return;const id=active.id,other=active.helper_id,person=helperProfile;
-  if(byOther&&!active.done_by_requester_at){alertTone();toast(t("doneByOther",{name:(person&&person.first_name)||t("yourHelper")}));}stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester"),400);}
+  const nm=(person&&person.first_name)||t("yourHelper"),rated=lsGet("rated:"+id)==="1";
+  if(byOther&&!active.done_by_requester_at){alertTone();if(rated||!other)toast(t("doneByOther",{name:nm}));}
+  stopActive();if(other)setTimeout(()=>openRating(id,other,person,"requester",byOther?{doneBy:nm}:{}),400);}
 
 /* ---------- history ---------- */
 let histRows=[];const RATE_EDIT_MS=3*24*3600e3;   /* a rating can be changed for 3 days after the help (supabase-v3-ratings.sql) */
@@ -2132,6 +2134,7 @@ function openRating(requestId,other,person,role,opts){if(!requestId||!other)retu
   if(!opts.fromHistory&&lsGet("rated:"+requestId)==="1")return;
   rateFor={id:requestId,other,person:person||{first_name:""},role,edit:opts.edit||null,fromHistory:!!opts.fromHistory};rateStars=0;rtSafetyFor=0;
   $("#rt-block").checked=false;$("#rt-report").checked=false;$("#rt-safety").classList.add("hidden");
+  $("#rt-done").classList.toggle("hidden",!opts.doneBy);if(opts.doneBy)$("#rt-done").innerHTML=`${IC.check}<span><b>${esc(t("jobDoneTitle"))}</b>${esc(t("jobDoneSub",{name:opts.doneBy}))}</span>`;
   const name=rateFor.person.first_name||"";
   $("#rt-avatar").innerHTML=avatarHtml(rateFor.person);$("#rt-title").textContent=rateFor.edit?t("rateChangeTitle",{name}):t("rateTitle",{name});
   $("#rt-send-t").textContent=rateFor.edit?t("rateSave"):t("rateSend");$("#rt-skip-t").textContent=rateFor.fromHistory?t("rateCancel"):t("rateSkip");
