@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.02-p";
+const APP_VERSION="3.03-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -131,7 +131,7 @@ function showSheet(id){if(!goingBack&&openSheet!==id){const cur=openSheet&&$("#"
     else if(!(id in pageFrom))pageFrom[id]=pageFrom[openSheet]||null;} /* from a small card (like a confirm): keep where it was opened from */
   if(openSheet&&openSheet!==id)hideSheet(true);
   openSheet=id;$("#scrim").classList.add("on");$("#"+id).classList.add("on");renderCallPill();syncChrome();}
-function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();document.body.classList.remove("inc-open");if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;
+function hideSheet(keepScrim){if(!openSheet)return;if(openSheet==="sh-incoming"){clearReqArea();stopAlert();document.body.classList.remove("inc-open");if(view!=="offer")clearLink();}$("#"+openSheet).classList.remove("on");openSheet=null;if(incRoute){incRoute=null;drawRoute();}
   if(!keepScrim)$("#scrim").classList.remove("on");renderCallPill();if(!keepScrim)syncChrome();}
 let confirmResolve=null;
 function ask(title,text,yes,no){return new Promise(res=>{confirmResolve=res;
@@ -331,7 +331,7 @@ function flyTo(pos,zoom){if(!map||!pos)return;
   const pad=window.innerWidth>=760?{left:460,top:80,right:40,bottom:40}:{top:90,bottom:sheetPad(),left:20,right:20};
   map.easeTo({center:pos,zoom:zoom||map.getZoom(),offset:[(pad.left-pad.right)/2,(pad.top-pad.bottom)/2],duration:700});}
 /* offers: a dashed line from me to the requester's area, so you can see where they are from you */
-let linkTo=null;
+let linkTo=null,incRoute=null,offerFromInc=null;
 function drawLink(to,fit,bottomPad){linkTo=to;if(!map||!to)return;
   /* request view: only the road route is drawn, never the straight line */
   if(view==="offer"){clearLink(true);if(fit)fitOffer();return;}
@@ -373,7 +373,7 @@ function drawAreas(rows){areaMarkers.forEach(m=>m.remove());areaMarkers=[];if(!m
 function drawHelper(){if(!map)return;
   if(!helperPos||!active||active.status!=="accepted"){if(markers.helper){markers.helper.remove();markers.helper=null;}return;}
   if(markers.helper)markers.helper.setLngLat(helperPos);else markers.helper=marker("mk-car",IC.car,helperPos);}
-function drawRoute(){drawRouteFor(job&&jobRoute?jobRoute.coords:(active&&active.status==="accepted"&&routeInfo?routeInfo.coords:(view==="offer"&&offerRoute&&selReq&&offerRoute.id===selReq.id?offerRoute.coords:null)));}
+function drawRoute(){drawRouteFor(job&&jobRoute?jobRoute.coords:(active&&active.status==="accepted"&&routeInfo?routeInfo.coords:(view==="offer"&&offerRoute&&selReq&&offerRoute.id===selReq.id?offerRoute.coords:(openSheet==="sh-incoming"&&incRoute&&incReq&&incRoute.id===incReq.id?incRoute.coords:null))));}
 function drawRouteFor(coords){if(!map||!mapReady)return;const id="rm-route";
   try{
     if(!coords){if(map.getLayer(id))map.removeLayer(id);if(map.getLayer(id+"-glow"))map.removeLayer(id+"-glow");if(map.getSource(id))map.removeSource(id);return;}
@@ -414,7 +414,9 @@ function go(v){if(v==="history"){openHistory();return;}const from=view;document.
   if(v==="active")renderActive();
   if(v==="job")renderJob();
   if(v==="offer")renderOffer();
-  if(v!=="offer"){clearInterval(counterPoll);if(openSheet!=="sh-incoming")clearLink();if(offerRoute){offerRoute=null;drawRoute();}}
+  if(v!=="offer"){clearInterval(counterPoll);if(openSheet!=="sh-incoming")clearLink();if(offerRoute){offerRoute=null;drawRoute();}
+    const back=offerFromInc;offerFromInc=null;
+    if(from==="offer"&&v==="home"&&back)setTimeout(()=>{const r=openReqs.find(q=>q.id===back);if(r&&view==="home"&&!openSheet&&!skippedReqs.has(r.id))showIncoming2(r,true,true);},60);}
   if(v!==from)sheet.state=(v==="job"||(v==="active"&&active&&active.status==="accepted"))?"peek":"full";
   updateLocateFab();}
 function updateLocateFab(){requestAnimationFrame(applySheet);}
@@ -1346,7 +1348,7 @@ function showNextIncoming(soft){incQueue=incQueue.filter(q=>openReqs.find(r=>r.i
   const ok=showIncoming2(r,soft);if(!ok)incQueue=[];return ok;}
 function renderIncPager(){const b=$("#inc-next");const n=incQueue.length,i=incReq?incQueue.findIndex(q=>q.id===incReq.id):-1;
   b.classList.toggle("hidden",n<2||i<0);$("#sh-incoming").classList.toggle("multi",n>=2&&i>=0);if(n>=2&&i>=0)b.innerHTML=esc(t("incOf",{i:i+1,n}))+IC.chevR;}const alertedReqs=new Set(),earlyReqs=new Set();const skippedReqs=new Set();
-function showIncoming2(r,soft){if(job||active||!helperState.on)return false;
+function showIncoming2(r,soft,quiet){if(job||active||!helperState.on)return false;
   if(openSheet&&openSheet!=="sh-incoming")return false;        /* don't cover a sheet you're using; it's still in the list */
   if(!["home","history","helper"].includes(view))return false;
   incReq=r;const ht=r._type;
@@ -1361,19 +1363,19 @@ function showIncoming2(r,soft){if(job||active||!helperState.on)return false;
   $("#inc-counter").classList.toggle("hidden",sqlV2===false);$(".inc-row").classList.toggle("one",sqlV2===false);
   showSheet("sh-incoming");$("#scrim").classList.remove("on");document.body.classList.add("inc-open");   /* the home card steps aside */   /* keep the map clear so you can see where it is */
   if(!incQueue.find(q=>q.id===r.id))incQueue.push(r);renderIncPager();
-  if(!soft||!alertTimer)playAlert();drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);return true;}
+  if(!quiet&&(!soft||!alertTimer))playAlert();clearLink();if(incRoute&&incRoute.id!==r.id)incRoute=null;drawRoute();drawReqArea(r);fetchIncRoute(r);return true;}
 /* approximate area of the request: the server only shares a rounded location (about 1 km), so show a shaded circle */
 function circleCoords(c,km){const pts=[],n=48,dLat=km/111.32,dLng=km/(111.32*Math.cos(c[1]*Math.PI/180));
   for(let i=0;i<=n;i++){const a=i/n*2*Math.PI;pts.push([c[0]+dLng*Math.cos(a),c[1]+dLat*Math.sin(a)]);}return pts;}
 function drawReqArea(r){if(!map)return;
-  if(!mapReady){const again=()=>{if(openSheet==="sh-incoming"&&incReq&&incReq.id===r.id){drawReqArea(r);drawLink([Number(r.approx_lng),Number(r.approx_lat)],false);}};
+  if(!mapReady){const again=()=>{if(openSheet==="sh-incoming"&&incReq&&incReq.id===r.id){drawReqArea(r);drawRoute();}};
     map.once("style.load",()=>setTimeout(again,50));return;}const c=[Number(r.approx_lng),Number(r.approx_lat)];const id="rm-area";
   try{const data={type:"Feature",geometry:{type:"Polygon",coordinates:[circleCoords(c,0.8)]}};
     if(map.getSource(id))map.getSource(id).setData(data);
     else{map.addSource(id,{type:"geojson",data});
       map.addLayer({id:id+"-fill",type:"fill",source:id,paint:{"fill-color":"#ffb21a","fill-opacity":.2}});
       map.addLayer({id:id+"-line",type:"line",source:id,paint:{"line-color":"#ffb21a","line-width":2.5,"line-dasharray":[2,1.5]}});}
-    const b=new maplibregl.LngLatBounds(c,c);circleCoords(c,0.8).forEach(p=>b.extend(p));if(myPos)b.extend(myPos);
+    const b=new maplibregl.LngLatBounds(c,c);circleCoords(c,0.8).forEach(p=>b.extend(p));if(myPos)b.extend(myPos);if(incRoute&&incRoute.id===r.id)incRoute.coords.forEach(p=>b.extend(p));
     /* measure the card's real height (it is still sliding up, so its position isn't final yet) */
     requestAnimationFrame(()=>{const shH=$("#sh-incoming").offsetHeight;
       const pad=window.innerWidth>=760?{left:470,right:440,top:90,bottom:60}:{top:90,bottom:Math.min(window.innerHeight-200,shH+20),left:40,right:40};
@@ -1462,13 +1464,19 @@ function drawReqMarkers(){reqMarkers.forEach(m=>m.remove());reqMarkers=[];if(!ma
 
 /* ---------- one request, seen by the helper ---------- */
 let offerRoute=null;
+async function roadRoute(from,to){const res=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`),8000);
+  const j=await res.json();const rt=j&&j.routes&&j.routes[0];
+  return rt?{km:rt.distance/1000,min:Math.max(1,Math.round(rt.duration/60)),coords:rt.geometry.coordinates}:null;}
+/* the new-request pop-up shows the driving route too, not a straight line */
+async function fetchIncRoute(r){if(!r||!myPos)return;if(incRoute&&incRoute.id===r.id)return;
+  try{const rt=await roadRoute(myPos,offerDest(r));if(!rt||openSheet!=="sh-incoming"||!incReq||incReq.id!==r.id)return;
+    incRoute={id:r.id,...rt};drawRoute();drawReqArea(r);}catch(e){}}
 function offerDest(r){return [Number(r.approx_lng),Number(r.approx_lat)];}
 /* the driving route from you to the person's area, drawn like a job route */
 async function fetchOfferRoute(){const r=selReq;if(!r||!myPos)return;const d=offerDest(r);
-  try{const res=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${myPos[0]},${myPos[1]};${d[0]},${d[1]}?overview=full&geometries=geojson`),8000);
-    const j=await res.json();const rt=j&&j.routes&&j.routes[0];
+  try{const rt=await roadRoute(myPos,d);
     if(!rt||selReq!==r||view!=="offer")return;
-    offerRoute={id:r.id,km:rt.distance/1000,min:Math.max(1,Math.round(rt.duration/60)),coords:rt.geometry.coordinates};
+    offerRoute={id:r.id,...rt};
     clearLink(true);drawRoute();renderOffer();fitOffer();}
   catch(e){}}
 /* show the whole route above the tucked-down card */
@@ -1478,9 +1486,9 @@ function fitOffer(){const r=selReq;if(!map||!r||view!=="offer")return;const pts=
   const b=new maplibregl.LngLatBounds(pts[0],pts[0]);pts.forEach(p=>b.extend(p));
   const pad=window.innerWidth>=760?{left:470,top:110,right:70,bottom:70}:{top:110,bottom:Math.min(sheetPad()+24,window.innerHeight-220),left:48,right:48};
   try{map.fitBounds(b,{padding:pad,maxZoom:15.5,duration:700});}catch(e){}}
-async function openOffer(id){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;
+async function openOffer(id,fromInc){selReq=openReqs.find(r=>r.id===id);if(!selReq)return;counterRow=null;offerFromInc=fromInc?id:null;
   if(offerRoute&&offerRoute.id!==id)offerRoute=null;
-  go("offer");renderOffer();drawLink(offerDest(selReq),false);
+  go("offer");renderOffer();drawLink(offerDest(selReq),false);drawRoute();
   if(isPhone()&&$("#panel").classList.contains("can-peek"))setSheet("peek");
   setTimeout(fitOffer,60);fetchOfferRoute();
   try{const {data}=await sb.from("profiles").select(PUB_COLS).eq("id",selReq.requester_id).maybeSingle();
@@ -2324,9 +2332,9 @@ $("#scrim").onclick=()=>{if(openSheet==="sh-call"&&call){minimizeCall();return;}
     if(incQueue.length){incReq=null;showNextIncoming(true);renderReqs();return;}
     hideSheet();incReq=null;renderReqs();};
   $("#inc-next").onclick=()=>showNextIncoming(true);
-  $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;incQueue=[];hideSheet();incReq=null;if(id)openOffer(id);};
-  $("#inc-counter").onclick=async()=>{const id=incReq&&incReq.id;incQueue=[];hideSheet();incReq=null;if(!id)return;
-    await openOffer(id);if(view==="offer"&&selReq&&selReq.id===id&&!counterRow&&sqlV2!==false)openCounter();};
+  $("#inc-view").onclick=()=>{const id=incReq&&incReq.id;const ir=incRoute&&incRoute.id===id?incRoute:null;incQueue=[];hideSheet();incReq=null;if(id){if(ir)offerRoute=ir;openOffer(id,true);}};
+  $("#inc-counter").onclick=async()=>{const id=incReq&&incReq.id;const ir=incRoute&&incRoute.id===id?incRoute:null;incQueue=[];hideSheet();incReq=null;if(!id)return;
+    if(ir)offerRoute=ir;await openOffer(id,true);if(view==="offer"&&selReq&&selReq.id===id&&!counterRow&&sqlV2!==false)openCounter();};
   $("#inc-accept").onclick=async()=>{const r=incReq;if(!r)return;incQueue=[];const b=$("#inc-accept");b.disabled=true;
     selReq=r;hideSheet();incReq=null;try{await acceptRequest(r.id);}finally{b.disabled=false;}};
   $("#chat-price-btn").onclick=openPriceEdit;$("#pc-cancel").onclick=closePriceEdit;$("#pc-send").onclick=sendPriceReq;
