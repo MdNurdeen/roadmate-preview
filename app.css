@@ -219,6 +219,7 @@ h1>.vbadge.full{width:auto;height:24px;font-size:13px}
 .warn.red{background:var(--red-soft)}
 .warn.green{background:var(--green-soft)}
 .warn.green>svg{color:var(--green)}
+.warn.green>svg{color:var(--green)}
 .note-pay{display:flex;gap:10px;font-size:12.5px;color:var(--text-3);line-height:1.45}
 .note-pay>svg{width:16px;height:16px;flex:none;margin-top:1px}
 .of-pay,.inc-pay{padding:0 4px}

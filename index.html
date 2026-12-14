@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=3.08-p">
+<link rel="stylesheet" href="app.css?v=3.09-p">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -475,6 +475,7 @@
 <aside class="sheet" id="sh-rate" aria-label="Rating">
   <div class="grab"></div>
   <div class="sheet-head"><div class="menu-user"><div class="avatar md" id="rt-avatar"></div><div class="t"><b id="rt-title"></b><span class="small muted" data-t="rateSub"></span></div></div><div style="flex:1"></div><button class="close" id="rt-close" aria-label="Close" data-ic="x"></button></div>
+  <div class="warn green rt-done hidden" id="rt-done"></div>
   <div class="stars" id="rt-stars"></div>
   <div class="hidden" id="rt-more">
     <div class="field"><label id="rt-chips-label"></label><div class="chips" id="rt-chips"></div></div>
@@ -556,7 +557,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=3.08-p" defer></script>
-<script src="app.js?v=3.08-p" defer></script>
+<script src="strings.js?v=3.09-p" defer></script>
+<script src="app.js?v=3.09-p" defer></script>
 </body>
 </html>
