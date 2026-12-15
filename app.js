@@ -5,7 +5,7 @@
 "use strict";
 (function(){
 
-const APP_VERSION="3.11-p";
+const APP_VERSION="3.12-p";
 const TERMS_VERSION="v2-2026-12-13";
 const SB_URL="https://wyljntcvemegfogokwbi.supabase.co";
 const SB_KEY="sb_publishable_BCrY1y03auKd904Gxz9KdA_S2xg8pc4";
@@ -125,6 +125,20 @@ let toastTimer=null;
 function toast(msg,kind){const el=$("#toast");el.textContent=msg;el.classList.toggle("err",kind==="err");
   el.classList.add("on");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("on"),3800);}
 let openSheet=null,pageFrom={},goingBack=false;
+/* Back button (Android, computer): one guard entry in the history while a panel or a step is open.
+   Pressing Back steps back inside the app instead of leaving it. */
+let histGuard=false,histIgnore=false,histT=null;
+function appIsDeep(){return !!openSheet||view==="type"||view==="details"||view==="offer";}
+function syncHistory(){clearTimeout(histT);histT=setTimeout(()=>{const deep=appIsDeep();
+  if(deep&&!histGuard){try{history.pushState({rm:1},"");histGuard=true;}catch(e){}}
+  else if(!deep&&histGuard){histGuard=false;histIgnore=true;try{history.back();}catch(e){histIgnore=false;}}},0);}
+function appBack(){if(openSheet){
+    if(openSheet==="sh-call"){if(call)minimizeCall();return;}
+    if(openSheet==="sh-incoming"){const n=$("#inc-later");if(n){n.click();return;}}
+    const el=$("#"+openSheet),btn=el&&[...el.querySelectorAll("[data-page-back],[data-menu-back],[data-help-back],[data-close]")].find(b=>b.offsetParent);
+    if(btn){btn.click();return;}if(confirmResolve){settleConfirm(false);return;}hideSheet();return;}
+  const vb=$("#v-"+view)&&[...$("#v-"+view).querySelectorAll("[data-back]")].find(b=>b.offsetParent);if(vb)vb.click();}
+window.addEventListener("popstate",()=>{if(histIgnore){histIgnore=false;return;}histGuard=false;appBack();syncHistory();});
 function showSheet(id){if(!goingBack&&openSheet!==id){const cur=openSheet&&$("#"+openSheet);
     if(!cur)pageFrom[id]=null;                                  /* opened from the map */
     else if(cur.classList.contains("page"))pageFrom[id]=openSheet;  /* opened from a page */
@@ -149,7 +163,7 @@ function applyTheme(){const light=isLight();document.documentElement.classList.t
 matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>{if(themePref()==="system")applyTheme();});
 /* iOS 26.1+ home screen apps: iOS paints a band behind the clock and a gap at the bottom that the page can't draw into.
    Give them the colour of whatever fills the screen: the page colour on full pages, the card colour on the map. */
-function syncChrome(){const d=document.documentElement;
+function syncChrome(){syncHistory();const d=document.documentElement;
   const pg=document.body.classList.contains("page-view")||(openSheet&&$("#"+openSheet)&&$("#"+openSheet).classList.contains("page"));
   const onApp=!$("#topbar").classList.contains("hidden");
   const c=getComputedStyle(d).getPropertyValue("--bg").trim()||(isLight()?"#eef0f4":"#070b12");
@@ -227,10 +241,14 @@ async function onForgot(){const email=$("#auth-email").value.trim();
 async function onGoogle(){try{await ensureSupabase();
   const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirectUrl(),queryParams:{prompt:"select_account"}}});if(error)throw error;}
   catch(e){setStatus("#auth-status",authError(e),"err");}}
-async function onResetSave(){const p=$("#reset-pass").value;if(p.length<8){setStatus("#reset-status",t("needPass"),"err");return;}
-  const {error}=await sb.auth.updateUser({password:p});
-  if(error){setStatus("#reset-status",authError(error),"err");return;}
-  toast(t("passwordSaved"));await afterSignIn();}
+let resetBusy=false;
+async function onResetSave(){if(resetBusy)return;const p=$("#reset-pass").value;if(p.length<8){setStatus("#reset-status",t("needPass"),"err");return;}
+  const b=$("#btn-reset");resetBusy=true;if(b)b.disabled=true;
+  try{const {error}=await withTimeout(sb.auth.updateUser({password:p}),15000);
+    if(error){setStatus("#reset-status",authError(error),"err");return;}
+    toast(t("passwordSaved"));await afterSignIn();}
+  catch(e){setStatus("#reset-status",authError(e),"err");}
+  finally{resetBusy=false;if(b)b.disabled=false;}}
 async function signOut(){hideSheet();stopMatch();if(helperState.on)await stopAvailable(false,true);else if(user&&isHelper())await stopNotifyShift();stopAll();job=null;try{await sb.auth.signOut();}catch(e){}
   user=null;profile=null;active=null;showScreen("s-auth");}
 
@@ -276,8 +294,8 @@ function enterApp(){showScreen(null);setTimeout(syncChrome,0);renderUser();start
   loadStanding();loadMate();renderMenuExtras();setTimeout(checkPendingRating,2500);}
 function stopAll(){Object.values(timers).forEach(x=>{clearInterval(x);clearTimeout(x);});timers={};
   if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
-function avatarHtml(p){const n=(p&&p.first_name)||"?";
-  return p&&p.photo_data&&/^data:image\//.test(p.photo_data)?`<img src="${esc(p.photo_data)}" alt="">`:esc(n[0].toUpperCase());}
+function avatarHtml(p){const n=(p&&p.first_name)||"";
+  return p&&p.photo_data&&/^data:image\//.test(p.photo_data)?`<img src="${esc(p.photo_data)}" alt="">`:esc((n[0]||"").toUpperCase());}
 function renderUser(){$("#btn-menu").innerHTML=avatarHtml(profile);$("#menu-avatar").innerHTML=avatarHtml(profile);
   $("#menu-name").innerHTML=esc((profile&&profile.first_name)||"")+vb(profile);$("#menu-email").textContent=(user&&user.email)||"";
   $("#mi-name").textContent=(profile&&profile.first_name)||"";renderHome();}
@@ -717,7 +735,7 @@ async function sendRequest(){if(sendBusy||!selType)return;if(isPaused()){toast(t
     /* you can't be an available helper while you're the one waiting for help */
     const wasHelping=helperState.on;if(wasHelping)await stopAvailable(false);
     if(wasHelping)toast(t("requestSentHelpOff"));startActive();historyCount=(historyCount||0)+1;
-  }catch(e){toast(t("sendFailed"),"err");console.warn(e);}
+  }catch(e){toast(/isn.t available there/.test(String(e&&e.message))?t("locAreaOnly"):t("sendFailed"),"err");console.warn(e);}
   finally{sendBusy=false;btn.disabled=false;btn.innerHTML=`<span>${esc(t("sendRequest"))}</span>`;}}
 
 /* ---------- active request ---------- */
@@ -872,7 +890,7 @@ async function openHistDetail(id){const r=histRows.find(x=>x.id===id);if(!r)retu
     const arrivedMin=r.arrived_at&&r.accepted_at?Math.max(1,Math.round((new Date(r.arrived_at)-new Date(r.created_at))/60000)):null;
     const end=r.closed_at||(r.status==="resolved"?(r.done_by_helper_at||r.done_by_requester_at):null);
     $("#hd-body").innerHTML=`<div class="hd-ref"><div><span class="tiny faint" style="display:block">${esc(t("hdRef"))}</span><b>${esc(refId(r.id))}</b></div><button class="btn ghost slim" id="hd-copy">${esc(t("hdCopy"))}</button></div>
-      ${other?`<div class="hd-person"><div class="avatar sm">${avatarHtml(person||{first_name:"?"})}</div><div class="t"><span class="tiny faint">${esc(iHelped?t("hdAskedBy"):t("hdHelpedBy"))}</span><b>${esc((person&&person.first_name)||"…")}</b></div></div>`
+      ${other?`<div class="hd-person"><div class="avatar sm">${avatarHtml(person||{})}</div><div class="t"><span class="tiny faint">${esc(iHelped?t("hdAskedBy"):t("hdHelpedBy"))}</span><b>${esc((person&&person.first_name)||"…")}</b></div></div>`
         :`<p class="small muted" style="margin:0 0 12px">${esc(t("hdNoHelper"))}</p>`}
       <div class="menu-list" style="padding:0 14px">
         ${kv(r.helper_id?t("hdPrice"):t("hdOffered"),money(r.offer_amount))}
@@ -918,7 +936,10 @@ async function renderHistory(){const list=$("#history-list");if(!histRows.length
     const asked=histRows.filter(r=>r.requester_id===user.id),helped=histRows.filter(r=>r.helper_id===user.id);
     const sum=(rs)=>rs.filter(r=>r.status==="resolved").reduce((a,r)=>a+Math.max(0,Number(r.offer_amount)||0),0);
     $("#hist-sum").innerHTML=`<div><b>${asked.length}</b><span>${esc(t("histAsked"))}</span></div><div><b>${helped.length}</b><span>${esc(t("histHelped"))}</span></div>`+
-      (helped.length?`<div><b>${esc(money(sum(helped)))}</b><span>${esc(t("acctEarnedShort"))}</span></div>`:`<div><b>${esc(money(sum(asked)))}</b><span>${esc(t("acctPaidShort"))}</span></div>`);
+      (helped.length?`<div><b id="hs-money">${esc(money(sum(helped)))}</b><span>${esc(t("acctEarnedShort"))}</span></div>`:`<div><b id="hs-money">${esc(money(sum(asked)))}</b><span>${esc(t("acctPaidShort"))}</span></div>`);
+    /* totals over every job, not only the latest 100 shown in the list */
+    sb.rpc("my_totals").then(({data})=>{if(!data)return;const c=$$("#hist-sum b");if(c[0])c[0].textContent=data.asked;if(c[1])c[1].textContent=data.helped;
+      const m=$("#hs-money");if(m)m.textContent=money(helped.length?data.earned:data.paid);}).catch(()=>{});
     const groups=[];histRows.forEach(r=>{const d=new Date(r.created_at),k=d.toLocaleDateString([],{month:"long",year:"numeric"});
       let g=groups[groups.length-1];if(!g||g.k!==k){g={k,rows:[]};groups.push(g);}g.rows.push(r);});
     list.innerHTML=groups.map(g=>`<section class="hist-month"><h3>${esc(g.k)}</h3><div class="hist-group">${g.rows.map(histRowHtml).join("")}</div></section>`).join("");
@@ -931,6 +952,7 @@ async function openMenu(){showSheet("sh-menu");
   const cell=(v,l)=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
   st.innerHTML=`<div><b>${p.rating!=null?Number(p.rating).toFixed(1)+' <i class="star">★</i>':"–"}</b><span>${esc(t("acctRating"))}</span></div>`+cell(p.helps_given||0,t("acctHelped"))+cell(historyCount!=null?historyCount:"–",t("acctJobs"));
   const box=$("#acct-last");
+  if(!box.querySelector("[data-hid]"))box.innerHTML=histRows[0]?histRowHtml(histRows[0]):`<div class="hist-empty"><span class="spin"></span></div>`;
   try{const {data}=await sb.from("help_requests").select("*").or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(1);
     const r=data&&data[0];
     if(!r){box.innerHTML=`<div class="hist-empty">${esc(t("acctNoJobs"))}</div>`;$("#mm-history").classList.add("hidden");return;}
@@ -942,11 +964,12 @@ async function openMyProfile(){showSheet("sh-myprofile");const p=profile||{};
   $("#prof-avatar").innerHTML=avatarHtml(p);$("#prof-name").innerHTML=esc(p.first_name||"")+vb(p,true);
   $("#prof-since").textContent=p.created_at?t("memberSince",{d:new Date(p.created_at).toLocaleDateString([],{month:"long",year:"numeric"})}):"";
   const rr=$("#prof-rating");
-  const paint=(rep)=>{const n=rep&&rep.ratings||0;
+  const paint=(rep)=>{if(rep===undefined){rr.innerHTML=p.rating!=null?`<b>${Number(p.rating).toFixed(1)}</b><span class="stars">${"★".repeat(Math.round(p.rating))}<i>${"★".repeat(5-Math.round(p.rating))}</i></span>`:`<span class="spin"></span>`;return;}
+    const n=rep&&rep.ratings||0;
     rr.innerHTML=p.rating!=null&&n?`<b>${Number(p.rating).toFixed(1)}</b><span class="stars">${"★".repeat(Math.round(p.rating))}<i>${"★".repeat(5-Math.round(p.rating))}</i></span><small>${esc(n===1?t("ratingFrom1"):t("ratingFrom",{n}))}</small>`
       :`<small>${esc(t("noRatingYet"))}</small>`;
     $("#prof-badges").innerHTML=rep?badgesHtml(rep,p):"";};
-  paint(null);try{const rep=await reputation(user.id);paint(rep);}catch(e){}
+  paint(undefined);try{const rep=await reputation(user.id);paint(rep);}catch(e){paint(null);}
   $("#prof-week-sec").classList.toggle("hidden",!isHelper());weekAt=0;renderWeek();loadWeek();loadProfNotes();}
 async function loadProfNotes(){const sec=$("#prof-notes-sec"),box=$("#prof-notes");
   try{const {data}=await sb.from("rating_details").select("stars,note,created_at").eq("ratee_id",user.id).not("note","is",null).order("created_at",{ascending:false}).limit(20);
@@ -1517,9 +1540,9 @@ async function openOffer(id,fromInc){selReq=openReqs.find(r=>r.id===id);if(!selR
     counterRow=data||null;if(counterRow&&counterRow.status==="accepted")selReq.offer_amount=counterRow.amount;
     if(counterRow&&["pending","declined","accepted"].includes(counterRow.status))startCounterPoll();}catch(e){}
   renderOffer();if(view==="offer"&&selReq)setTimeout(()=>{if(view!=="offer")return;if(isPhone()&&$("#panel").classList.contains("can-peek"))setSheet("peek");fitOffer();},350);}
-function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:"…"};
+function renderOffer(){const r=selReq;if(!r||view!=="offer")return;const p=r._person||{first_name:""};
   $("#of-eyebrow").textContent=t("ofEyebrow2");
-  $("#of-title").textContent=t("ofTitle2",{name:(r._person&&r._person.first_name)||"…"});
+  $("#of-title").textContent=r._person&&r._person.first_name?t("ofTitle2",{name:r._person.first_name}):t("ofTitleAnon");
   const rp=repCached(r.requester_id,renderOffer);
   /* everything about the request in one card: who, what, price, where, gear, note */
   const free=Number(r.offer_amount)<=0;

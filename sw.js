@@ -4,7 +4,7 @@
 // The preview site and the live app share an origin, so each uses its
 // own cache prefix and never touches the other's caches.
 const PREFIX = self.registration.scope.includes("/roadmate-preview/") ? "rm2-preview-" : "rm2-";
-const CACHE = PREFIX + "3.11-p";
+const CACHE = PREFIX + "3.12-p";
 const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./strings.js", "./fonts/geist-latin.woff2",
   "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png",
   "./terms.html", "./privacy.html", "./legal.css"];
@@ -40,18 +40,20 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  const isApp = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
   e.respondWith((async () => {
     try {
       const response = await fetch(e.request, { cache: "no-store" });
       if (response && response.ok) {
         const cache = await caches.open(CACHE);
-        const key = e.request.mode === "navigate" ? new URL("./index.html", self.registration.scope).href : url.origin + url.pathname;
+        // only the app itself ("/" or index.html) is saved under index.html, so the app offline never opens as the Terms page
+        const key = isApp ? new URL("./index.html", self.registration.scope).href : url.origin + url.pathname;
         cache.put(key, response.clone()).catch(() => {});
       }
       return response;
     } catch (err) {
       const cache = await caches.open(CACHE);
-      const hit = e.request.mode === "navigate"
+      const hit = isApp
         ? await cache.match(new URL("./index.html", self.registration.scope).href)
         : await cache.match(url.origin + url.pathname);
       if (hit) return hit;
