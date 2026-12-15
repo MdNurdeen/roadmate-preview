@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net 'sha256-ryQH0k+vN86TnWbc3PCKHCIZ9EixyeN4RxB1yR0Wtgc='; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tiles.openfreemap.org https://tile.openstreetmap.org; font-src 'self' data:; connect-src 'self' https://wyljntcvemegfogokwbi.supabase.co wss://wyljntcvemegfogokwbi.supabase.co https://tiles.openfreemap.org https://tile.openstreetmap.org https://router.project-osrm.org https://photon.komoot.io https://api.open-meteo.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self' https://wyljntcvemegfogokwbi.supabase.co">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RoadMate</title>
 <meta name="description" content="RoadMate: get roadside help from people nearby, or help someone who's stuck.">
@@ -15,8 +16,8 @@
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=3.12-p">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<link rel="stylesheet" href="app.css?v=3.13">
 <script>
 /* theme before first paint: dark by default */
 (function(){try{var t=localStorage.getItem("rm2:theme")||"light";
@@ -556,8 +557,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
-<script src="strings.js?v=3.12-p" defer></script>
-<script src="app.js?v=3.12-p" defer></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous" defer></script>
+<script src="strings.js?v=3.13" defer></script>
+<script src="app.js?v=3.13" defer></script>
 </body>
 </html>
